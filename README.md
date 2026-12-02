@@ -3,26 +3,85 @@
 ![Python](https://img.shields.io/badge/python-3.12+-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-serving-009688)
 ![MLflow](https://img.shields.io/badge/MLflow-registry-0194E2)
+![Prometheus](https://img.shields.io/badge/Prometheus-monitoring-E6522C)
 ![Docker](https://img.shields.io/badge/docker-compose-2496ED)
 
-Hệ thống dự đoán khách hàng rời bỏ dịch vụ, triển khai theo **MLOps Level 1** (Google): huấn luyện tự động định kỳ, kiểm định mô hình trước khi đưa lên production, quản lý phiên bản bằng MLflow, giám sát drift bằng Prometheus và Grafana.
+Hệ thống MLOps dự đoán khách hàng có rời bỏ dịch vụ (churn) hay không. Repo bao trọn vòng đời của một mô hình học máy khi chạy thật: huấn luyện, kiểm định, đưa lên production, phục vụ qua API, giám sát chất lượng và quay lại phiên bản cũ khi cần.
 
-Đồ án môn NT132.R11, Nhóm 17.
+Đồ án môn NT132.R11, Nhóm 17. Phạm vi: **MLOps Level 1** theo Google (huấn luyện liên tục, chưa có CI/CD).
+
+## Bài toán
+
+Đây là bài toán **phân loại nhị phân**: với mỗi mẫu đầu vào, mô hình dự đoán một trong hai nhãn và kèm xác suất.
+
+| | Phân loại nhị phân | Áp dụng vào churn |
+|---|---|---|
+| Đầu vào | Vector feature của một mẫu | 9 thông tin khách hàng: tuổi, thâm niên, tần suất sử dụng, số lần gọi hỗ trợ, số ngày trễ thanh toán, gói dịch vụ, loại hợp đồng, tổng chi tiêu, lần tương tác gần nhất |
+| Nhãn | 0 hoặc 1 | `Churn`: 1 rời bỏ, 0 ở lại |
+| Đầu ra | Xác suất thuộc lớp 1, ngưỡng 0.5 để ra nhãn | `probability` và `prediction` |
+| Đánh giá | Accuracy, Precision, Recall, F1, ROC-AUC | Chọn và so sánh mô hình bằng F1, vì dữ liệu lệch lớp (37% rời bỏ, 63% ở lại) |
+
+Trong thực tế, hành vi khách hàng thay đổi theo thời gian nên mô hình kém dần. Vì vậy cần huấn luyện lại, kiểm định và giám sát liên tục.
+
+Pipeline không gắn chặt với churn. Có thể dùng cho bài toán nhị phân khác (gian lận giao dịch, thư rác, vỡ nợ…) bằng cách thay dữ liệu trong `data/`, phần tạo feature trong `churn/training/feature_engineering.py`, tên cột nhãn và cột ID trong `preprocessing.py`, `compare_models.py`, và schema đầu vào trong `churn/api/main.py`.
+
+## Tính năng
+
+- **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần.
+- **Kiểm định trước khi triển khai**: mô hình mới chỉ thay mô hình đang chạy khi F1 trên tập kiểm định tăng ít nhất 0.005.
+- **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `production` (đang chạy) hoặc `archived` (bản trước).
+- **API dự đoán**: FastAPI nhận dữ liệu khách hàng, trả kết quả, và nhận lại kết quả thật để đo độ chính xác.
+- **Giám sát drift**: phát hiện 3 dấu hiệu mô hình xuống cấp (xem [Giám sát](#giám-sát)).
+- **Cảnh báo**: Prometheus báo khi drift cao hoặc dịch vụ ngừng hoạt động.
+- **Rollback**: quay về phiên bản trước bằng một lệnh.
+
+## Cách hoạt động
 
 ```mermaid
 flowchart LR
-  S[Scheduler] --> T[Training pipeline] --> R[(MLflow Registry)]
-  R --> A[API] --> M[Monitor] --> P[Prometheus] --> G[Grafana]
-  A --> P
+  subgraph Training
+    S[Scheduler] --> T[Training pipeline] --> R[(MLflow)]
+  end
+  subgraph Serving & Monitoring
+    A[API] --> M[Monitor] --> P[Prometheus] --> G[Grafana]
+    A --> P
+  end
+  R -- mô hình production --> A
+  U((Client)) --> A
+  P -. cảnh báo .-> O((Vận hành))
 ```
 
-## Yêu cầu
+1. **Scheduler** chạy pipeline huấn luyện: đọc dữ liệu, tạo feature, huấn luyện, so sánh với mô hình đang chạy.
+2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** và gắn nhãn `production`; mô hình cũ chuyển sang `archived`.
+3. **API** nạp mô hình `production` và phục vụ dự đoán. Mỗi yêu cầu và kết quả đều được ghi log.
+4. **Monitor** đọc log, so sánh với lúc huấn luyện để tính drift, xuất thành metric.
+5. **Prometheus** thu thập metric và bật cảnh báo; **Grafana** hiển thị biểu đồ.
+6. Khi mô hình mới có vấn đề, gọi rollback để đưa bản `archived` trở lại.
 
-- Docker Desktop (Docker Compose v2)
-- Python 3.12+ (chỉ cần cho script kiểm tra và chạy test)
-- `make` (không bắt buộc, xem lệnh tương đương bên dưới)
+## Giám sát
+
+| Drift | Câu hỏi trả lời | Cách đo | Cần kết quả thật |
+|---|---|---|---|
+| Data drift | Dữ liệu đầu vào có khác lúc huấn luyện? | PSI từng feature, có trọng số theo độ quan trọng | Không |
+| Prediction drift | Kết quả dự đoán có khác lúc huấn luyện? | PSI của xác suất, độ lệch tỉ lệ dự đoán rời bỏ | Không |
+| Performance drift | Mô hình có còn đoán đúng? | F1 tính từ phản hồi `/feedback` | Có |
+
+Mỗi loại có mức rủi ro `0` thấp, `1` trung bình, `2` cao, hoặc `-1` khi chưa đủ 100 lượt dự đoán. Cảnh báo chỉ để thông báo, việc retrain vẫn chạy theo lịch.
+
+## Công nghệ
+
+| Thành phần | Công nghệ |
+|---|---|
+| Huấn luyện | scikit-learn, XGBoost, pandas |
+| Quản lý mô hình | MLflow Tracking và Model Registry |
+| Phục vụ | FastAPI, Uvicorn |
+| Lập lịch | APScheduler |
+| Giám sát | Prometheus, Grafana |
+| Triển khai | Docker Compose |
 
 ## Bắt đầu nhanh
+
+Yêu cầu: Docker Desktop, Python 3.12+ (cho script kiểm tra), `make` (không bắt buộc).
 
 ```bash
 git clone https://github.com/rosen-kreuz/mlops-nt132.r11.git
@@ -31,45 +90,19 @@ make up
 make smoke
 ```
 
-Lần chạy đầu, scheduler huấn luyện mô hình đầu tiên mất vài phút. `make smoke` tự đợi mô hình rồi kiểm tra MLflow, API, Monitor, Prometheus và Grafana.
+`make up` dựng 6 dịch vụ. Lần đầu, scheduler mất vài phút để huấn luyện mô hình đầu tiên. `make smoke` tự đợi mô hình rồi kiểm tra toàn bộ hệ thống.
 
-## Lệnh
-
-| Make | Lệnh tương đương | Mô tả |
-|---|---|---|
-| `make up` | `docker compose up -d --build` | Build và chạy hệ thống |
-| `make smoke` | `python scripts/smoke_test.py` | Kiểm tra toàn bộ hệ thống |
-| `make logs S=scheduler` | `docker compose logs -f scheduler` | Xem log một service |
-| `make retrain` | `docker compose exec scheduler python -m churn.scheduler.main --once` | Retrain ngay |
-| `make rollback` | `curl -X POST http://localhost:8000/admin/rollback_and_load` | Quay về phiên bản trước |
-| `make traffic` | `python scripts/generate_traffic.py --n 500` | Gửi dữ liệu giả lập để có drift |
-| `make test` | `MLFLOW_TRACKING_URI=http://localhost:5000 python -m pytest` | Chạy test |
-| `make down` | `docker compose down` | Dừng hệ thống |
-| `make clean` | `docker compose down -v` và xoá `artifacts/` | Xoá toàn bộ dữ liệu |
-
-`make traffic` và `make test` cần cài thư viện: `pip install -r requirements.txt`.
-
-## Chu kỳ retrain
-
-Mặc định 30 ngày. Khi demo, sửa trong `.env` (tạo tự động từ `.env.example` khi chạy `make up`):
-
-```env
-RETRAIN_INTERVAL_MINUTES=5
-```
-
-Áp dụng: `docker compose up -d scheduler`. Giá trị mặc định nằm trong [churn/scheduler/main.py](churn/scheduler/main.py).
-
-## Dịch vụ
-
-| Service | URL | Ghi chú |
+| Dịch vụ | URL | Ghi chú |
 |---|---|---|
 | API | http://localhost:8000/docs | Swagger UI để thử `/predict`, `/feedback` |
 | Monitor | http://localhost:8001/metrics | Metric drift |
-| MLflow | http://localhost:5000 | Experiment và Model Registry |
-| Prometheus | http://localhost:9090/alerts | Cảnh báo drift |
+| MLflow | http://localhost:5000 | Lịch sử huấn luyện và phiên bản mô hình |
+| Prometheus | http://localhost:9090/alerts | Cảnh báo |
 | Grafana | http://localhost:3000 | `admin` / `admin`, datasource `http://prometheus:9090` |
 
-Ví dụ request `/predict`:
+## Sử dụng
+
+**Dự đoán**: gửi `POST /predict`, nhận `prediction_id`, `prediction` (0/1) và `probability`.
 
 ```json
 {
@@ -78,6 +111,32 @@ Ví dụ request `/predict`:
   "Total_Spend": 500, "Last_Interaction": 5
 }
 ```
+
+**Phản hồi**: khi biết kết quả thật, gửi `POST /feedback` với `{"prediction_id": "...", "actual": 1}` để Monitor tính performance drift.
+
+**Lệnh vận hành**:
+
+| Make | Lệnh tương đương | Mô tả |
+|---|---|---|
+| `make up` | `docker compose up -d --build` | Dựng hệ thống |
+| `make smoke` | `python scripts/smoke_test.py` | Kiểm tra toàn bộ hệ thống |
+| `make logs S=scheduler` | `docker compose logs -f scheduler` | Xem log một dịch vụ |
+| `make retrain` | `docker compose exec scheduler python -m churn.scheduler.main --once` | Huấn luyện lại ngay |
+| `make rollback` | `curl -X POST http://localhost:8000/admin/rollback_and_load` | Quay về phiên bản trước |
+| `make traffic` | `python scripts/generate_traffic.py --n 500` | Gửi dữ liệu giả lập để có drift |
+| `make test` | `MLFLOW_TRACKING_URI=http://localhost:5000 python -m pytest` | Chạy test |
+| `make down` | `docker compose down` | Dừng hệ thống |
+| `make clean` | `docker compose down -v` và xoá `artifacts/` | Xoá toàn bộ dữ liệu |
+
+`make traffic` và `make test` cần `pip install -r requirements.txt`.
+
+## Cấu hình
+
+| Biến (`.env`) | Mặc định | Ý nghĩa |
+|---|---|---|
+| `RETRAIN_INTERVAL_MINUTES` | `43200` (30 ngày) | Chu kỳ huấn luyện lại. Khi demo đặt `5` rồi chạy `docker compose up -d scheduler` |
+
+`.env` được tạo từ `.env.example` khi chạy `make up`.
 
 ## Chạy không dùng Docker
 
@@ -95,25 +154,32 @@ python -m pytest
 
 ```text
 churn/
-├── api/            FastAPI phục vụ dự đoán
-├── monitoring/     Tính data, prediction, performance drift
-├── training/       Pipeline huấn luyện
+├── api/            API dự đoán
+├── monitoring/     Tính 3 loại drift, xuất metric
+├── training/       Pipeline: đọc dữ liệu, tạo feature, huấn luyện, so sánh
 ├── registry/       Đăng ký, promote, rollback trên MLflow
-├── scheduler/      Retrain định kỳ
-└── config.py
+├── scheduler/      Huấn luyện lại định kỳ
+└── config.py       Đường dẫn, tên mô hình, địa chỉ MLflow
 deploy/
-├── docker/         Dockerfile
-└── prometheus/     Cấu hình scrape và alert
+├── docker/         Dockerfile cho api, monitor, scheduler
+└── prometheus/     Cấu hình thu thập metric và cảnh báo
 scripts/            smoke_test.py, generate_traffic.py
-data/               Dữ liệu huấn luyện và kiểm định
-tests/
+data/               train_data_new.csv (huấn luyện), valid_data.csv (kiểm định)
+tests/              Test API, metric, mô hình
 docs/               Tài liệu kiến trúc
 ```
 
-## Tài liệu
+Khi chạy, hệ thống tạo `artifacts/` chứa mô hình theo phiên bản (`versions/vN/`) và log dự đoán.
 
-- [Kiến trúc hệ thống](docs/kien-truc-he-thong.md)
+## Hạn chế
+
+- Chưa kiểm tra chất lượng dữ liệu trước khi huấn luyện.
+- Cảnh báo drift chưa tự kích hoạt huấn luyện lại.
+- Huấn luyện lại vẫn dùng dữ liệu cố định trong `data/`, chưa dùng log và phản hồi thực tế.
+- Grafana chưa có dashboard dựng sẵn.
+
+Chi tiết kiến trúc: [docs/kien-truc-he-thong.md](docs/kien-truc-he-thong.md)
 
 ## Ghi công
 
-Tham khảo từ [arpanneupane75/churn-prediction-mlops](https://github.com/arpanneupane75/churn-prediction-mlops).
+Cấu trúc ban đầu tham khảo từ [arpanneupane75/churn-prediction-mlops](https://github.com/arpanneupane75/churn-prediction-mlops).
