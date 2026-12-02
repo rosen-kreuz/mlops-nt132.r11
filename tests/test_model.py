@@ -1,27 +1,9 @@
-import joblib
+from churn.registry.production import load_production
 
+def test_model():
 
+    production = load_production()
 
-def test_model_files():
-
-
-    model=joblib.load(
-        "artifacts/churn_model.pkl"
-    )
-
-
-    scaler=joblib.load(
-        "artifacts/scaler.pkl"
-    )
-
-
-    features=joblib.load(
-        "artifacts/feature_names.pkl"
-    )
-
-
-    assert model is not None
-
-    assert scaler is not None
-
-    assert len(features)>0
+    assert production["model"] is not None
+    assert production["scaler"] is not None
+    assert len(production["feature_names"]) > 0

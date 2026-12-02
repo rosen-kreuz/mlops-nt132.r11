@@ -1,17 +1,10 @@
 from fastapi.testclient import TestClient
-from app import app
+from churn.api.main import app
 
-
-client=TestClient(app)
-
-
+client = TestClient(app)
 
 def test_metrics():
+    response = client.get("/metrics")
 
-    response=client.get("/metrics")
-
-
-    assert response.status_code==200
-
-
+    assert response.status_code == 200
     assert "prediction_requests_total" in response.text

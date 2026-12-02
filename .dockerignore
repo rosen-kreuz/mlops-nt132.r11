@@ -1,124 +1,16 @@
-# =========================
-# Python Virtual Environments
-# =========================
-
 .venv/
-venv/
-env/
-
-
-# =========================
-# Python Cache
-# =========================
-
 __pycache__/
-*.py[cod]
-*.pyo
-
-
-# =========================
-# Dataset Files
-# =========================
-
-data/
-datasets/
-*.csv
-
-
-# =========================
-# Jupyter / Experiments
-# =========================
-
-*.ipynb
-.ipynb_checkpoints/
-
-
-# =========================
-# MLflow Tracking
-# =========================
-
-mlruns/
-
-
-# =========================
-# Logs
-# =========================
-
-logs/
-*.log
-
-
-# =========================
-# Documentation
-# =========================
-
-docs/
-*.md
-
-
-# =========================
-# Git
-# =========================
-
+*.pyc
 .git/
-.gitignore
-
-
-# =========================
-# IDE Files
-# =========================
-
 .vscode/
-.idea/
-
-
-# =========================
-# Environment Secrets
-# =========================
-
 .env
 .env.*
-
-
-# =========================
-# Build / Packaging
-# =========================
-
-build/
-dist/
-*.egg-info/
-
-
-# =========================
-# Testing
-# =========================
-
 .pytest_cache/
-.mypy_cache/
-
-
-# =========================
-# Operating System
-# =========================
-
-.DS_Store
-Thumbs.db
-
-
-# =========================
-# Local Development Files
-# =========================
-
+mlruns/
+artifacts/
+data/
+docs/
+scripts/
 tests/
-notebooks/
-reports/
-
-
-# =========================
-# Temporary Files
-# =========================
-
-*.tmp
-*.temp
-# Docker exported images
-*.tar
+*.ipynb
+*.md
