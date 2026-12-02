@@ -30,3 +30,7 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Bổ sung từ repo dotcom ---
+mlruns/
+artifacts/

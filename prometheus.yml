@@ -6,11 +6,9 @@ scrape_configs:
   - job_name: "fastapi"
     metrics_path: /metrics
     static_configs:
-      - targets:
-          - churn-api:8000
+      - targets: [churn-api:8000]
 
   - job_name: "drift-monitor"
     metrics_path: /metrics
     static_configs:
-      - targets:
-          - drift-monitor:8001
+      - targets: [monitor:8001]

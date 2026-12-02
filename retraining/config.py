@@ -1,45 +1,23 @@
 from pathlib import Path
 
-# =====================================================
-# Project Root
-# =====================================================
+project_root = Path(__file__).resolve().parent.parent
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# =====================================================
-# Data
-# =====================================================
+data_dir = project_root / "data"
+artifact_dir = project_root / "artifacts"
 
-DATA_DIR = PROJECT_ROOT / "data"
+train_data = data_dir / "train_data_new.csv"
+valid_data = data_dir / "valid_data.csv"
 
-TRAIN_DATA = DATA_DIR / "train_data.csv"
-TEST_DATA = DATA_DIR / "test_data.csv"
 
-# =====================================================
-# Saved Models
-# =====================================================
+production_logs = artifact_dir / "production_logs.csv"
+prediction_logs = artifact_dir / "prediction_logs.csv"
+feedback_logs   = artifact_dir / "feedback_logs.csv"
 
-MODEL_PATH = PROJECT_ROOT / "churn_model.pkl"
-SCALER_PATH = PROJECT_ROOT / "scaler.pkl"
-FEATURE_PATH = PROJECT_ROOT / "feature_names.pkl"
-BASELINE_PATH = PROJECT_ROOT / "baseline.json"
+experiment_name = "Customer Churn"
+model_name = "Churn_Prediction_Model"
+uri_path = project_root / 'mlflow.db'
 
-# =====================================================
-# Production Logs
-# =====================================================
+random_state = 42
+test_size = 0.2
 
-PRODUCTION_LOGS = PROJECT_ROOT / "production_logs.csv"
-
-# =====================================================
-# MLflow
-# =====================================================
-
-EXPERIMENT_NAME = "Customer Churn"
-
-# =====================================================
-# Random State
-# =====================================================
-
-RANDOM_STATE = 42
-
-TEST_SIZE = 0.2

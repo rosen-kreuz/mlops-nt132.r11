@@ -1,7 +1,4 @@
-version: "3.9"
-
 services:
-
   api:
     build:
       context: .
@@ -11,8 +8,9 @@ services:
 
     ports:
       - "8000:8000"
-
-    restart: unless-stopped
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./mlflow.db:/app/mlflow.db
 
   monitor:
     build:
@@ -26,8 +24,11 @@ services:
 
     depends_on:
       - api
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./mlflow.db:/app/mlflow.db
 
-    restart: unless-stopped
+
 
   prometheus:
     image: prom/prometheus:latest
@@ -44,8 +45,6 @@ services:
       - api
       - monitor
 
-    restart: unless-stopped
-
   grafana:
     image: grafana/grafana:latest
 
@@ -60,7 +59,22 @@ services:
     depends_on:
       - prometheus
 
-    restart: unless-stopped
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+
+    container_name: churn-scheduler
+
+    depends_on:
+      - api
+      - monitor
+
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./mlflow.db:/app/mlflow.db
+      - ./data:/app/data
+      - ./retraining:/app/retraining:ro
 
 volumes:
   grafana-storage:
