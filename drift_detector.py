@@ -17,9 +17,9 @@ thresholds = {
 def classify_risk(value, metric):
     cfg = thresholds[metric]
 
-    if value >= cfg["crit"]: return "2"
-    if value >= cfg["warn"]: return "1"
-    return "0"
+    if value >= cfg["crit"]: return 2
+    if value >= cfg["warn"]: return 1
+    return 0
 
 def actual_distribution(column, psi_spec):
     if psi_spec["type"] == "numeric":

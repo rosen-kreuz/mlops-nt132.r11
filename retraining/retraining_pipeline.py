@@ -32,9 +32,6 @@ def main(auto_promote: bool = False):
     print("Training completed.")
 
     best_metrics = training_results["results_df"].loc[training_results["best_model_name"]].to_dict()
-    print("\nRegistering model...")
-    model_version = model_registry(training_results["best_model_uri"], best_metrics)
-    print("Register model completed.")
 
     print("\nComparing with production model...")
     compare_result = compare_models(training_results, valid_encoded)
@@ -46,6 +43,10 @@ def main(auto_promote: bool = False):
                  print("\nDeploy new training model? (y/N)")
                  approved = input().strip().lower() == "y"
             if approved:
+                print("\nRegistering model...")
+                model_version = model_registry(training_results["best_model_uri"], best_metrics)
+                print("Register model completed.")
+
                 print("\nSaving new production artifacts...")
                 save_artifacts(training_results["best_model"], preprocessed_train["scaler"], preprocessed_train["feature_names"], preprocessed_train["X_train"], training_results["best_model_name"], best_metrics, model_version, training_results["best_model_run_id"], training_results["best_y_prob"])
                 print("Saving completed.")

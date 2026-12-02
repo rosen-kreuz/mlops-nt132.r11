@@ -1,9 +1,9 @@
-import joblib
+from mlflowclient.rollback_model import load_production
+
 def test_model():
 
-    model = joblib.load("artifacts/churn_model.pkl")
-    scaler = joblib.load("artifacts/scaler.pkl")
-    features = joblib.load("artifacts/feature_names.pkl")
+    production = load_production()
 
-    assert len(features) > 0
-    
+    assert production["model"] is not None
+    assert production["scaler"] is not None
+    assert len(production["feature_names"]) > 0

@@ -1,4 +1,23 @@
 services:
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+
+    container_name: mlflow
+
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts --serve-artifacts --allowed-hosts "mlflow:*,localhost:*,127.0.0.1:*"
+
+    ports:
+      - "5000:5000"
+
+    volumes:
+      - mlflow-data:/mlflow
+
+    networks:
+      - train_net
+      - deploy_net
+
   api:
     build:
       context: .
@@ -8,9 +27,16 @@ services:
 
     ports:
       - "8000:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     volumes:
       - ./artifacts:/app/artifacts
-      - ./mlflow.db:/app/mlflow.db
+
+    depends_on:
+      - mlflow
+
+    networks:
+      - deploy_net
 
   monitor:
     build:
@@ -21,14 +47,17 @@ services:
 
     ports:
       - "8001:8001"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./artifacts:/app/artifacts
 
     depends_on:
       - api
-    volumes:
-      - ./artifacts:/app/artifacts
-      - ./mlflow.db:/app/mlflow.db
+      - mlflow
 
-
+    networks:
+      - deploy_net
 
   prometheus:
     image: prom/prometheus:latest
@@ -40,10 +69,14 @@ services:
 
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml
 
     depends_on:
       - api
       - monitor
+
+    networks:
+      - deploy_net
 
   grafana:
     image: grafana/grafana:latest
@@ -59,6 +92,9 @@ services:
     depends_on:
       - prometheus
 
+    networks:
+      - deploy_net
+
   scheduler:
     build:
       context: .
@@ -69,12 +105,23 @@ services:
     depends_on:
       - api
       - monitor
+      - mlflow
+
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
 
     volumes:
       - ./artifacts:/app/artifacts
-      - ./mlflow.db:/app/mlflow.db
       - ./data:/app/data
-      - ./retraining:/app/retraining:ro
+
+    networks:
+      - train_net
+      - deploy_net
 
 volumes:
+  mlflow-data:
   grafana-storage:
+
+networks:
+  train_net:
+  deploy_net:

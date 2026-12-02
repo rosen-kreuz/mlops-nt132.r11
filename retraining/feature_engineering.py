@@ -8,7 +8,10 @@ def feature_engineering(df):
             print(f"\nRemoving {missing_labels} rows with missing Churn labels...")
             df = df.dropna(subset=["Churn"], ignore_index=True)
 
-    categorical_col = df.select_dtypes(include=["object"]).columns.tolist()
+    # Gender is intentionally not used as a feature
+    df = df.drop(columns=["Gender"], errors="ignore")
+
+    categorical_cols = ["Subscription Type", "Contract Length"]
 
     df["Subscription_Type_Num"] = (
         df["Subscription Type"].map({
@@ -26,9 +29,7 @@ def feature_engineering(df):
         })
     )
 
-    df["Gender"] = (df["Gender"] == "Female").astype(int)
-
-    df_encoded = df.drop(columns=categorical_col)
+    df_encoded = df.drop(columns=categorical_cols)
 
     df_encoded["Avg_Spend_Per_Month"] = (df_encoded["Total Spend"] / (df_encoded["Tenure"] + 1))
     df_encoded["Support_Calls_Per_Month"] = (df_encoded["Support Calls"] / (df_encoded["Tenure"] + 1))

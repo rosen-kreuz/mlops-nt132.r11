@@ -1,10 +1,10 @@
-from retraining.config import (model_name, uri_path)
+from retraining.config import (model_name, tracking_uri)
 
 import mlflow
 from mlflow.tracking import MlflowClient
 
 def promote_model(new_version):
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
     client = MlflowClient()
 
     try:

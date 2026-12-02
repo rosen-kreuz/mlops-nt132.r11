@@ -19,7 +19,11 @@ def log(df: pd.DataFrame, path):
 
 def reload_production_artifacts():
     global artifacts
-    artifacts = load_production()
+    try:
+        artifacts = load_production()
+    except Exception as e:
+        print(f"No production model loaded: {e}")
+        artifacts = None
 
 reload_production_artifacts()
 
@@ -30,11 +34,10 @@ prediction_latency  = Histogram("prediction_latency_seconds", "Prediction latenc
 feedback_received   = Counter("feedback_received_total", "Total number of feedbacks")
 feedback_errors   = Counter("feedback_errors_total", "Total failed feedback requests")
 
-app = FastAPI(title= "Customer Churn Prediction API", version=str(artifacts["version"]))
+app = FastAPI(title= "Customer Churn Prediction API", version=str(artifacts["version"]) if artifacts is not None else "none")
 
 class Customer(BaseModel):
     Age: float
-    Gender: Literal["Female", "Male"]
     Tenure: float
     Usage_Frequency: float
     Support_Calls: float
@@ -61,6 +64,9 @@ def predict(customer: Customer):
 
     prediction_requests.inc()
 
+    if artifacts is None:
+        raise HTTPException(503, "Model is not loaded")
+
     try:
         data          = customer.model_dump()
         model         = artifacts["model"]
@@ -69,7 +75,6 @@ def predict(customer: Customer):
 
         df_features = pd.DataFrame([{
             "Age": data["Age"],
-            "Gender": data["Gender"],
             "Tenure": data["Tenure"],
             "Usage Frequency": data["Usage_Frequency"],
             "Support Calls": data["Support_Calls"],
@@ -136,7 +141,10 @@ def feedback (fb : FeedBack):
 
 @app.post("/admin/rollback_and_load")
 def rollback_and_load():
-    after_rollback_ver = rollback()
+    try:
+        after_rollback_ver = rollback()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
     reload_production_artifacts()
     return{
         "status" : "ok",
@@ -147,6 +155,8 @@ def rollback_and_load():
 def reload_production():
     try:
         reload_production_artifacts()
+        if artifacts is None:
+            raise RuntimeError("No production model available")
         return {"status": "success", "version": artifacts["version"]}
     except Exception as e:
         raise HTTPException(503, str(e))

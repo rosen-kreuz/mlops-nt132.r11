@@ -13,7 +13,6 @@ def test_prediction():
     payload={
 
         "Age":35,
-        "Gender": "Female",
         "Tenure":24,
         "Usage_Frequency":20,
         "Support_Calls":2,

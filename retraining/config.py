@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 project_root = Path(__file__).resolve().parent.parent
@@ -17,6 +18,7 @@ feedback_logs   = artifact_dir / "feedback_logs.csv"
 experiment_name = "Customer Churn"
 model_name = "Churn_Prediction_Model"
 uri_path = project_root / 'mlflow.db'
+tracking_uri = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{uri_path}")
 
 random_state = 42
 test_size = 0.2

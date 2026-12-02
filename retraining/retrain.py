@@ -10,7 +10,7 @@ from xgboost import XGBClassifier
 
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-from retraining.config import random_state, uri_path, experiment_name
+from retraining.config import random_state, tracking_uri, experiment_name
 
 def train_models(preprocessed_data):
     X_train_scaled = preprocessed_data["X_train_scaled"]
@@ -19,7 +19,7 @@ def train_models(preprocessed_data):
     y_train = preprocessed_data["y_train"]
     y_test =  preprocessed_data["y_test"]
 
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment_name)
 
     models = {

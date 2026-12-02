@@ -7,7 +7,7 @@ import mlflow
 from mlflow.tracking import MlflowClient
 from mlflow.exceptions import MlflowException
 
-from retraining.config import (model_name, uri_path, artifact_dir)
+from retraining.config import (model_name, tracking_uri, artifact_dir)
 
 MIN_F1_IMPROVEMENT = 0.005
 
@@ -41,7 +41,7 @@ def compare_models(training_results, validation):
     new_X       = new_scaler.transform(X)
     new_metrics = evaluate(training_results["best_model"], new_X, y) 
 
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
     try:
         old_version = MlflowClient().get_model_version_by_alias(model_name, "production").version
     except MlflowException:

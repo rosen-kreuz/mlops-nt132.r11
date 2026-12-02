@@ -1,30 +1,31 @@
-from retraining.config import (model_name, uri_path, artifact_dir)
+from retraining.config import (model_name, tracking_uri, artifact_dir)
 import mlflow
 import joblib
 import json
 from mlflow.tracking import MlflowClient
+from mlflow.exceptions import MlflowException
 
 def current_production():
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
     return MlflowClient().get_model_version_by_alias(model_name, "production")
 
 
 def rollback():
 
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
 
     try:
         previous_ver = MlflowClient().get_model_version_by_alias(model_name, "archived").version
-    except:
-        raise RuntimeError("Error")
-    
+    except MlflowException:
+        raise RuntimeError("Không có version archived để rollback")
+
     MlflowClient().set_registered_model_alias(model_name, "archived", current_production().version)
     MlflowClient().set_registered_model_alias(model_name, "production", previous_ver)
-    return previous_ver;
+    return previous_ver
 
 def load_production():
 
-    mlflow.set_tracking_uri(f"sqlite:///{uri_path}")
+    mlflow.set_tracking_uri(tracking_uri)
 
     version_dir = artifact_dir / "versions" / f"v{current_production().version}"
     model = joblib.load(version_dir / "churn_model.pkl")
