@@ -4,7 +4,7 @@ import pandas as pd
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
-from retraining.config import (production_logs, prediction_logs, feedback_logs)
+from churn.config import (production_logs, prediction_logs, feedback_logs)
 
 psi_eps = 1e-4
 
@@ -89,7 +89,7 @@ def detect_prediction_drift(prediction_baseline, version):
         "mean_probability": logs["probability"].mean(),
         "baseline_mean_probability": prediction_baseline["mean_prob"],
         "psi_risk": classify_risk(psi, "psi"),
-        "shift_risk": classify_risk(positive_rate_shift, "positive_rate_shift") 
+        "shift_risk": classify_risk(positive_rate_shift, "positive_rate_shift")
     }
 
 def detect_performance_drift(baseline_metrics, version):

@@ -8,7 +8,7 @@ import mlflow
 
 from datetime import datetime, timezone
 from pathlib import Path
-from retraining.config import artifact_dir
+from churn.config import artifact_dir
 
 def build_psi(column):
     unique, count = np.unique(column, return_counts=True)
@@ -18,7 +18,7 @@ def build_psi(column):
             "values": unique.tolist(),
             "expected": (count / count.sum()).tolist() + [0.0]
         }
-    
+
     edges = np.unique(np.quantile(column, np.linspace(0, 1, 11)))
     inner = edges[1:-1]
     idx = np.searchsorted(inner, column, side="right")
@@ -26,7 +26,7 @@ def build_psi(column):
     return{
         "type": "numeric",
         "values": inner.tolist(),
-        "expected": (expected / expected.sum()).tolist() 
+        "expected": (expected / expected.sum()).tolist()
     }
 
 def get_features_weight(model, features):

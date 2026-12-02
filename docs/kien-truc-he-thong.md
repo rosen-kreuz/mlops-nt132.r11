@@ -65,9 +65,9 @@ flowchart LR
 Cột gốc: `CustomerID, Age, Gender, Tenure, Usage Frequency, Support Calls, Payment Delay, Subscription Type, Contract Length, Total Spend, Last Interaction, Churn` (nhãn 0/1).
 Cột **Gender bị loại có chủ đích**, vì nhóm đánh giá không liên quan tới hành vi rời bỏ.
 
-### 2.2. Training pipeline (`retraining/`)
+### 2.2. Training pipeline (`churn/training/`)
 
-Điểm vào: `python -m retraining.retraining_pipeline`. Chạy tay thì pipeline hỏi y/N trước khi promote; scheduler chạy kèm `--auto-promote` để bỏ qua bước hỏi.
+Điểm vào: `python -m churn.training.pipeline`. Chạy tay thì pipeline hỏi y/N trước khi promote; scheduler chạy kèm `--auto-promote` để bỏ qua bước hỏi.
 
 | Bước | File / hàm | Nội dung |
 |---|---|---|
@@ -75,11 +75,11 @@ Cột **Gender bị loại có chủ đích**, vì nhóm đánh giá không liê
 | Validate data | (chưa làm) | Có trên sơ đồ; dự kiến kiểm tra schema, giá trị null, khoảng giá trị |
 | Feature engineering | `feature_engineering.py` | Bỏ dòng thiếu nhãn, bỏ Gender, mã hoá cột phân loại, tạo feature mới (bảng dưới) |
 | Preprocessing | `preprocessing.py` | Chia train/test 80/20 có phân tầng (`random_state=42`), chuẩn hoá bằng `StandardScaler` |
-| Train | `retrain.py` · `train_models()` | Huấn luyện Logistic Regression, Random Forest, Gradient Boosting, XGBoost; ghi params, metrics và model vào MLflow; chọn model có F1 cao nhất |
+| Train | `train.py` · `train_models()` | Huấn luyện Logistic Regression, Random Forest, Gradient Boosting, XGBoost; ghi params, metrics và model vào MLflow; chọn model có F1 cao nhất |
 | Validate model | `compare_models.py` | Đánh giá model mới và model production trên `valid_data`; deploy khi F1 tăng ≥ 0.005 hoặc khi là lần deploy đầu tiên |
-| Registry | `mlflowclient/model_registry.py` | Đăng ký version mới vào Registry, gắn tag metrics, alias `candidate` |
+| Registry | `churn/registry/register.py` | Đăng ký version mới vào Registry, gắn tag metrics, alias `candidate` |
 | Save artifact | `save_artifacts.py` | Lưu artifact vào `artifacts/versions/vN/` và log lên MLflow (mục 2.3) |
-| Deploy (promote) | `mlflowclient/promote_model.py` | `production` → version mới, `archived` → version cũ, xoá `candidate` |
+| Deploy (promote) | `churn/registry/promote.py` | `production` → version mới, `archived` → version cũ, xoá `candidate` |
 
 Sơ đồ chi tiết vẽ thứ tự *Save Artifact → Registry*. Trong code, Registry chạy trước Save Artifact vì thư mục artifact được đặt tên theo số version do Registry cấp.
 
@@ -118,7 +118,7 @@ Sơ đồ chi tiết vẽ thứ tự *Save Artifact → Registry*. Trong code, R
 | `baseline.json` | Thống kê từng feature trên tập train: mean, std, min, max, phân bố PSI (10 khoảng theo phân vị, hoặc theo giá trị nếu ≤ 10 giá trị khác nhau), trọng số feature (lấy từ độ quan trọng của model) |
 | `prediction_baseline.json` | Phân bố xác suất dự đoán trên tập test, tỉ lệ dự đoán "rời", xác suất trung bình |
 
-### 2.4. Serving · `churn-api` (`app.py`, cổng 8000)
+### 2.4. Serving · `churn-api` (`churn/api/main.py`, cổng 8000)
 
 | Endpoint | Chức năng |
 |---|---|
@@ -143,7 +143,7 @@ Sơ đồ chi tiết vẽ thứ tự *Save Artifact → Registry*. Trong code, R
 | `prediction_logs.csv` | `prediction_id`, dự đoán, xác suất, version |
 | `feedback_logs.csv` | `prediction_id`, nhãn thật |
 
-### 2.5. Giám sát · `churn-monitor` (`app_monitor.py`, `drift_detector.py`, cổng 8001)
+### 2.5. Giám sát · `churn-monitor` (`churn/monitoring/main.py`, `churn/monitoring/drift.py`, cổng 8001)
 
 Mỗi lần Prometheus gọi `/metrics`, monitor:
 1. Kiểm tra alias `production` có đổi không, nếu có thì tự nạp lại baseline của version mới.
@@ -159,7 +159,7 @@ Mức rủi ro tổng hợp nằm ở `drift_risk_level{drift_type}`: `-1` chưa
 
 Data drift và prediction drift có ngay, không cần nhãn thật, nên dùng để **cảnh báo sớm**. Performance drift cần feedback nên đến chậm hơn, nhưng là thước đo **xác nhận** model đã kém đi.
 
-### 2.6. Prometheus và alert (`prometheus.yml`, `alert_rules.yml`, cổng 9090)
+### 2.6. Prometheus và alert (`deploy/prometheus/`, cổng 9090)
 
 - Thu thập metric 5 giây một lần từ `churn-api:8000` (job `fastapi`) và `monitor:8001` (job `drift-monitor`).
 - Alert rule (xem tại `localhost:9090/alerts`). Alert **chỉ để cảnh báo**, không tự kích hoạt retrain:
@@ -175,13 +175,13 @@ Data drift và prediction drift có ngay, không cần nhãn thật, nên dùng 
 
 Đọc dữ liệu từ Prometheus để vẽ dashboard: số request, độ trễ, lỗi, PSI từng feature, mức rủi ro drift, hiệu năng model theo feedback. Datasource và dashboard hiện **dựng tay**, chưa có file cấu hình sẵn trong repo.
 
-### 2.8. Scheduler (`scheduler.py`)
+### 2.8. Scheduler (`churn/scheduler/main.py`)
 
 - Dùng APScheduler, chạy training pipeline **mỗi 5 phút** (lần đầu chạy ngay khi container khởi động, không chạy chồng hai lần).
 - Chạy pipeline với `--auto-promote`, sau đó gọi `/admin/reload-production` của API và monitor.
 - Trên sơ đồ, đây là khối "Training job · trainer". Cơ chế trigger theo drift (mũi tên "Retrain trigger") **chưa chốt**; hiện retrain theo lịch, còn drift chỉ sinh alert.
 
-### 2.9. Rollback (`mlflowclient/rollback_model.py`)
+### 2.9. Rollback (`churn/registry/production.py`)
 
 - `rollback()`: đổi chỗ alias, `production` ← version `archived`, `archived` ← version production hiện tại.
 - Chỉ giữ được **một** bản `archived`, nên rollback hai lần liên tiếp sẽ quay lại version ban đầu.
@@ -195,18 +195,18 @@ Data drift và prediction drift có ngay, không cần nhãn thật, nên dùng 
 | `scheduler` | `churn-scheduler` | – | train_net, deploy_net | `./artifacts`, `./data` |
 | `api` | `churn-api` | 8000 | deploy_net | `./artifacts` |
 | `monitor` | `churn-monitor` | 8001 | deploy_net | `./artifacts` |
-| `prometheus` | `prometheus` | 9090 | deploy_net | `prometheus.yml`, `alert_rules.yml` |
+| `prometheus` | `prometheus` | 9090 | deploy_net | `deploy/prometheus/*.yml` |
 | `grafana` | `grafana` | 3000 | deploy_net | `grafana-storage` |
 
 Khi khởi động, API và monitor có thể chưa có model. Scheduler sẽ train model đầu tiên ngay lập tức, promote, rồi gọi hai dịch vụ nạp model.
 `depends_on` chỉ đợi container khởi động chứ không đợi MLflow sẵn sàng. Vì vậy lần chạy đầu của scheduler có thể lỗi nếu MLflow lên chậm; khi đó scheduler tự chạy lại ở lượt 5 phút kế tiếp.
 
-### 2.11. Công cụ giả lập traffic (`generator.py`)
+### 2.11. Công cụ giả lập traffic (`scripts/generate_traffic.py`)
 
 Sinh khách hàng mới nằm trong khoảng giá trị đã học (không trùng dữ liệu train/test), gọi `/predict`, rồi gửi `/feedback` với nhãn giả lập. Dùng để tạo đủ log cho monitor tính drift khi demo:
 
 ```powershell
-python generator.py --train data/train_data_new.csv --test data/valid_data.csv --n 500
+python scripts/generate_traffic.py --n 500
 ```
 
 ---

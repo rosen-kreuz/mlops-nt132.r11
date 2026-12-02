@@ -1,4 +1,4 @@
-from retraining.config import (model_name, tracking_uri)
+from churn.config import (model_name, tracking_uri)
 
 import mlflow
 from mlflow.tracking import MlflowClient

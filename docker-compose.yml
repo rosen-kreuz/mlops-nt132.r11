@@ -2,7 +2,7 @@ services:
   mlflow:
     build:
       context: .
-      dockerfile: Dockerfile.scheduler
+      dockerfile: deploy/docker/Dockerfile.scheduler
 
     container_name: mlflow
 
@@ -21,7 +21,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: deploy/docker/Dockerfile.api
 
     container_name: churn-api
 
@@ -41,7 +41,7 @@ services:
   monitor:
     build:
       context: .
-      dockerfile: Dockerfile.monitor
+      dockerfile: deploy/docker/Dockerfile.monitor
 
     container_name: churn-monitor
 
@@ -68,8 +68,8 @@ services:
       - "9090:9090"
 
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./deploy/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
 
     depends_on:
       - api
@@ -98,7 +98,7 @@ services:
   scheduler:
     build:
       context: .
-      dockerfile: Dockerfile.scheduler
+      dockerfile: deploy/docker/Dockerfile.scheduler
 
     container_name: churn-scheduler
 

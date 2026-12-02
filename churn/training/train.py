@@ -10,7 +10,7 @@ from xgboost import XGBClassifier
 
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-from retraining.config import random_state, tracking_uri, experiment_name
+from churn.config import random_state, tracking_uri, experiment_name
 
 def train_models(preprocessed_data):
     X_train_scaled = preprocessed_data["X_train_scaled"]
@@ -96,7 +96,7 @@ def train_models(preprocessed_data):
         "results_df": results_df,
 
         "models": models,
-        
+
         "X_test": preprocessed_data["X_test"],
         "y_test": y_test,
 

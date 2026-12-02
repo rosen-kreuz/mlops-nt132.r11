@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from app import app
+from churn.api.main import app
 
 client = TestClient(app)
 

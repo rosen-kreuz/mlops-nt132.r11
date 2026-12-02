@@ -2,8 +2,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
-from mlflowclient.rollback_model import load_production, current_production
-from drift_detector import detect_data_drift, detect_prediction_drift, detect_performance_drift
+from churn.registry.production import load_production, current_production
+from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift
 
 performance_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
 def reload_production_artifacts():
@@ -37,7 +37,7 @@ def ensure_feature_gauges(feature):
     name = feature.lower().replace(' ', '_')
     feature_gauges[feature] = Gauge(f"psi_{name}", f"PSI for {feature}")
     feature_drift_risk[feature] = Gauge(f"drift_risk_{name}", f"Drift risk for {feature}")
-    feature_weight[feature] = Gauge(f"weight_{name}", f"Drift risk for {feature}")
+    feature_weight[feature] = Gauge(f"weight_{name}", f"Feature weight for {feature}")
 
 overall_data_drift = Gauge("overall_data_drift", "Overall Data Drift Score")
 

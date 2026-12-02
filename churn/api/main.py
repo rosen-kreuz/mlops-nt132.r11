@@ -2,9 +2,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from fastapi.responses import Response
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
-from mlflowclient.rollback_model import rollback, load_production
-from retraining.config import production_logs, prediction_logs, feedback_logs
-from retraining.feature_engineering import feature_engineering
+from churn.registry.production import rollback, load_production
+from churn.config import production_logs, prediction_logs, feedback_logs
+from churn.training.feature_engineering import feature_engineering
 
 import time
 import uuid
@@ -29,7 +29,7 @@ reload_production_artifacts()
 
 prediction_requests = Counter("prediction_requests_total", "Total number of prediction requests")
 prediction_errors   = Counter("prediction_errors_total", "Total failed prediction requests")
-prediction_latency  = Histogram("prediction_latency_seconds", "Prediction latency")   
+prediction_latency  = Histogram("prediction_latency_seconds", "Prediction latency")
 
 feedback_received   = Counter("feedback_received_total", "Total number of feedbacks")
 feedback_errors   = Counter("feedback_errors_total", "Total failed feedback requests")
@@ -116,7 +116,7 @@ def predict(customer: Customer):
     except Exception as e:
         prediction_errors.inc()
         raise HTTPException(500, str(e))
-    
+
 @app.get("/metrics")
 def metrics():
     return Response(
@@ -127,7 +127,7 @@ def metrics():
 @app.post("/feedback")
 def feedback (fb : FeedBack):
     if not prediction_logs.exists(): raise HTTPException(404, "No production logs.")
-    found = pd.read_csv(prediction_logs, usecols=["prediction_id"])["prediction_id"]  
+    found = pd.read_csv(prediction_logs, usecols=["prediction_id"])["prediction_id"]
     if fb.prediction_id not in set(found): raise HTTPException(404, "Unknown prediction id.")
 
     df = pd.DataFrame([{

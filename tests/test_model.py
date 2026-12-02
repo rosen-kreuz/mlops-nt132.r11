@@ -1,4 +1,4 @@
-from mlflowclient.rollback_model import load_production
+from churn.registry.production import load_production
 
 def test_model():
 

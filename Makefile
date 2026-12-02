@@ -30,7 +30,7 @@ PYTHON ?= python
 API_URL ?= http://localhost:8000
 
 pipeline:
-	$(PYTHON) -m retraining.retraining_pipeline
+	$(PYTHON) -m churn.training.pipeline
 
 rollback:
 	curl -s -X POST $(API_URL)/admin/rollback_and_load

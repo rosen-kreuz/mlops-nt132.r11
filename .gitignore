@@ -4,7 +4,6 @@ kaggle.json
 **/kaggle.json
 
 # --- Model và dữ liệu: không lưu trong git ---
-# Model nằm trong MLflow registry; dữ liệu tải bằng script fetch (TV2)
 *.pkl
 data/raw/
 data/processed/
@@ -13,7 +12,7 @@ mlartifacts/
 *.db
 
 # --- Log chạy thật ---
-artifacts/production_logs.csv
+artifacts/
 logs/
 *.log
 *.jsonl
@@ -30,7 +29,3 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
-
-# --- Bổ sung từ repo dotcom ---
-mlruns/
-artifacts/

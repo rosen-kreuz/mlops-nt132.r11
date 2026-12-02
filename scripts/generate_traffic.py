@@ -5,24 +5,24 @@ Sinh N khách hàng mới (mặc định 500) rồi gửi tới:
   POST {base_url}/feedback  -> gửi nhãn thực tế (actual: 0/1) cho prediction_id đó
 
 Ràng buộc dữ liệu:
-  * Không trùng với bất kỳ dòng nào trong train_data.csv / test_data.csv
-    (so khớp theo toàn bộ 9 feature) và không trùng nhau giữa các khách mới.
-  * Mọi giá trị nằm trong khoảng [min, max] (số) / tập giá trị (phân loại) của train_data.
-  * Phân phối bám sát train: mỗi khách mới được tạo từ một dòng train ngẫu nhiên
-    + nhiễu nhỏ, nên giữ được tương quan giữa các cột.
+  * Không trùng với dòng nào trong tập train / test (so khớp theo toàn bộ feature)
+    và không trùng nhau giữa các khách mới.
+  * Mọi giá trị nằm trong khoảng [min, max] (số) / tập giá trị (phân loại) của train.
+  * Mỗi khách mới được tạo từ một dòng train ngẫu nhiên cộng nhiễu nhỏ,
+    nên giữ được tương quan giữa các cột.
 
-"actual" được sinh bằng cách huấn luyện một mô hình churn nhỏ trên train+test
-rồi lấy mẫu Bernoulli(xác suất churn), để feedback có tính "thực tế" thay vì ngẫu nhiên hoàn toàn.
+Nhãn "actual" được lấy mẫu Bernoulli theo xác suất churn của một mô hình nhỏ
+huấn luyện trên train + test.
 
 Cách chạy:
-  pip install pandas numpy requests scikit-learn
-  python simulate_customers.py --train train_data.csv --test test_data.csv
-  python simulate_customers.py --dry-run          # chỉ sinh dữ liệu, không gửi
+  python scripts/generate_traffic.py
+  python scripts/generate_traffic.py --n 200 --dry-run
 """
 import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,9 +40,6 @@ FEATURES = ["Age", "Gender", "Tenure", "Usage Frequency", "Support Calls",
 API_NAME = {c: c.replace(" ", "_") for c in FEATURES}
 
 
-# --------------------------------------------------------------------------- #
-# Dữ liệu
-# --------------------------------------------------------------------------- #
 def load_clean(path):
     df = pd.read_csv(path)
     return df.dropna(subset=FEATURES + ["Churn"]).reset_index(drop=True)
@@ -115,9 +112,6 @@ def sample_actual(model, columns, df, rng):
     return (rng.random(len(p)) < p).astype(int)
 
 
-# --------------------------------------------------------------------------- #
-# Gọi API
-# --------------------------------------------------------------------------- #
 def to_payload(row):
     p = {API_NAME[c]: row[c] for c in FEATURES}
     for c in INT_COLS:
@@ -140,16 +134,21 @@ def extract_prediction_id(resp_json):
     return None
 
 
+def save_csv(df, path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--train", default="train_data.csv")
-    ap.add_argument("--test", default="test_data.csv")
+    ap.add_argument("--train", default="data/train_data_new.csv")
+    ap.add_argument("--test", default="data/valid_data.csv")
     ap.add_argument("--n", type=int, default=500)
     ap.add_argument("--base-url", default="http://localhost:8000")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--delay", type=float, default=0.0, help="giây nghỉ giữa các request")
     ap.add_argument("--timeout", type=float, default=10.0)
-    ap.add_argument("--out", default="new_customers.csv")
+    ap.add_argument("--out", default="artifacts/new_customers.csv")
     ap.add_argument("--dry-run", action="store_true", help="chỉ sinh dữ liệu, không gọi API")
     args = ap.parse_args()
 
@@ -177,6 +176,7 @@ def main():
     print("OK: không trùng train/test, nằm trong khoảng đã học.")
 
     if args.dry_run:
+        save_csv(customers, args.out)
         print(f"Dry-run: đã lưu {args.out}")
         return
 
@@ -214,6 +214,7 @@ def main():
             time.sleep(args.delay)
 
     customers["prediction_id"] = prediction_ids
+    save_csv(customers, args.out)
 
     print(f"\nHoàn tất sau {time.time() - t0:.1f}s | predict {ok_pred}/{len(customers)} "
           f"| feedback {ok_fb}/{len(customers)} | đã lưu {args.out}")

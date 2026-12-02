@@ -58,4 +58,3 @@ def feature_engineering(df):
     df_encoded["High_Payment_Risk"] = (df_encoded["Payment Delay"] > 10).astype(int)
 
     return df_encoded
-

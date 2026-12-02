@@ -1,4 +1,3 @@
-
 import joblib
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
@@ -7,7 +6,7 @@ import mlflow
 from mlflow.tracking import MlflowClient
 from mlflow.exceptions import MlflowException
 
-from retraining.config import (model_name, tracking_uri, artifact_dir)
+from churn.config import (model_name, tracking_uri, artifact_dir)
 
 MIN_F1_IMPROVEMENT = 0.005
 
@@ -39,14 +38,14 @@ def compare_models(training_results, validation):
     new_scaler = training_results["scaler"]
 
     new_X       = new_scaler.transform(X)
-    new_metrics = evaluate(training_results["best_model"], new_X, y) 
+    new_metrics = evaluate(training_results["best_model"], new_X, y)
 
     mlflow.set_tracking_uri(tracking_uri)
     try:
         old_version = MlflowClient().get_model_version_by_alias(model_name, "production").version
     except MlflowException:
         return results(True, "First deployment", None, new_metrics)
-    
+
     old_dir = artifact_dir / "versions" / f"v{old_version}"
     old_model = joblib.load(old_dir / "churn_model.pkl")
     old_scaler = joblib.load(old_dir / "scaler.pkl")
@@ -75,7 +74,7 @@ def compare_models(training_results, validation):
             old_metrics,
             new_metrics
         )
-    
+
     return results(
         False,
         f"F1 improvement {improvement:.4f} below threshold",
