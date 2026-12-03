@@ -66,7 +66,9 @@ flowchart LR
 | Prediction drift | Kết quả dự đoán có khác lúc huấn luyện? | PSI của xác suất, độ lệch tỉ lệ dự đoán rời bỏ | Không |
 | Performance drift | Mô hình có còn đoán đúng? | F1 tính từ phản hồi `/feedback` | Có |
 
-Mỗi loại có mức rủi ro `0` thấp, `1` trung bình, `2` cao, hoặc `-1` khi chưa đủ 100 lượt dự đoán. Cảnh báo chỉ để thông báo, việc retrain vẫn chạy theo lịch.
+Ba loại được gộp thành **điểm drift tổng hợp** với trọng số data 0.4, prediction 0.3, performance 0.3 (cấu hình trong `churn/config.py`). Loại nào chưa đủ dữ liệu thì trọng số được chia lại cho các loại còn lại.
+
+Mức rủi ro: `0` thấp, `1` trung bình, `2` cao, `-1` chưa đủ 100 lượt dự đoán. Cảnh báo chỉ để thông báo, việc retrain vẫn chạy theo lịch.
 
 ## Công nghệ
 
@@ -98,7 +100,7 @@ make smoke
 | Monitor | http://localhost:8001/metrics | Metric drift |
 | MLflow | http://localhost:5000 | Lịch sử huấn luyện và phiên bản mô hình |
 | Prometheus | http://localhost:9090/alerts | Cảnh báo |
-| Grafana | http://localhost:3000 | `admin` / `admin`, datasource `http://prometheus:9090` |
+| Grafana | http://localhost:3000 | `admin` / `admin`, dashboard **Churn MLOps** mở sẵn |
 
 ## Sử dụng
 
@@ -162,6 +164,7 @@ churn/
 └── config.py       Đường dẫn, tên mô hình, địa chỉ MLflow
 deploy/
 ├── docker/         Dockerfile cho api, monitor, scheduler
+├── grafana/        Datasource và dashboard nạp sẵn
 └── prometheus/     Cấu hình thu thập metric và cảnh báo
 scripts/            smoke_test.py, generate_traffic.py
 data/               train_data_new.csv (huấn luyện), valid_data.csv (kiểm định)
@@ -176,7 +179,6 @@ Khi chạy, hệ thống tạo `artifacts/` chứa mô hình theo phiên bản (
 - Chưa kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Cảnh báo drift chưa tự kích hoạt huấn luyện lại.
 - Huấn luyện lại vẫn dùng dữ liệu cố định trong `data/`, chưa dùng log và phản hồi thực tế.
-- Grafana chưa có dashboard dựng sẵn.
 
 Chi tiết kiến trúc: [docs/kien-truc-he-thong.md](docs/kien-truc-he-thong.md)
 
