@@ -100,7 +100,7 @@ make smoke
 | Monitor | http://localhost:8001/metrics | Metric drift |
 | MLflow | http://localhost:5000 | Lịch sử huấn luyện và phiên bản mô hình |
 | Prometheus | http://localhost:9090/alerts | Cảnh báo |
-| Grafana | http://localhost:3000 | `admin` / `admin`, datasource `http://prometheus:9090` |
+| Grafana | http://localhost:3000 | `admin` / `admin`, dashboard **Churn MLOps** mở sẵn |
 
 ## Sử dụng
 
@@ -164,6 +164,7 @@ churn/
 └── config.py       Đường dẫn, tên mô hình, địa chỉ MLflow
 deploy/
 ├── docker/         Dockerfile cho api, monitor, scheduler
+├── grafana/        Datasource và dashboard nạp sẵn
 └── prometheus/     Cấu hình thu thập metric và cảnh báo
 scripts/            smoke_test.py, generate_traffic.py
 data/               train_data_new.csv (huấn luyện), valid_data.csv (kiểm định)
@@ -178,7 +179,6 @@ Khi chạy, hệ thống tạo `artifacts/` chứa mô hình theo phiên bản (
 - Chưa kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Cảnh báo drift chưa tự kích hoạt huấn luyện lại.
 - Huấn luyện lại vẫn dùng dữ liệu cố định trong `data/`, chưa dùng log và phản hồi thực tế.
-- Grafana chưa có dashboard dựng sẵn.
 
 Chi tiết kiến trúc: [docs/kien-truc-he-thong.md](docs/kien-truc-he-thong.md)
 

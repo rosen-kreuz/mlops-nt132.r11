@@ -108,11 +108,22 @@ Thu thập metric mỗi 5 giây. Cảnh báo chỉ để thông báo, không t�
 | `OverallDriftHigh` | Điểm drift tổng hợp ≥ 0.7 trong 2 phút |
 | `ApiDown`, `MonitorDown` | Không kết nối được trong 1 phút |
 
-### 2.7. Scheduler · `churn/scheduler/`
+### 2.7. Grafana · `deploy/grafana/` · cổng 3000
+
+Datasource Prometheus và dashboard **Churn MLOps** được nạp tự động khi khởi động.
+
+| Nhóm | Panel |
+|---|---|
+| Tổng quan | Điểm drift tổng hợp, mức rủi ro, request/giây, độ trễ p95, tỉ lệ lỗi, số mẫu có feedback |
+| Drift | Mức rủi ro theo loại drift, điểm tổng hợp và data drift, prediction drift, PSI và trọng số từng feature |
+| Hiệu năng | Accuracy, Precision, Recall, F1, ROC-AUC; F1 giảm so với lúc huấn luyện |
+| Dịch vụ | Request, lỗi, feedback; độ trễ p50 và p95 |
+
+### 2.8. Scheduler · `churn/scheduler/`
 
 Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_MINUTES` (mặc định 43200 phút, tức 30 ngày). Sau mỗi lần chạy, gọi API và Monitor nạp lại mô hình.
 
-### 2.8. Docker Compose
+### 2.9. Docker Compose
 
 | Service | Cổng | Mạng |
 |---|---|---|
@@ -128,4 +139,3 @@ Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_M
 - Kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Retrain tự động khi có cảnh báo drift.
 - Huấn luyện lại trên log và feedback thực tế.
-- Dashboard Grafana dựng sẵn.
