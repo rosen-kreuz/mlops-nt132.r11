@@ -28,6 +28,15 @@ groups:
           summary: "Model performance giảm"
           description: "F1 live giảm mạnh so với baseline. Cân nhắc retrain hoặc rollback."
 
+      - alert: OverallDriftHigh
+        expr: drift_risk_level{drift_type="overall"} >= 2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Drift tổng hợp cao"
+          description: "Điểm drift có trọng số (data 0.4, prediction 0.3, performance 0.3) >= 0.7 trong 2 phút. Cân nhắc retrain."
+
       - alert: MonitorDown
         expr: up{job="drift-monitor"} == 0
         for: 1m

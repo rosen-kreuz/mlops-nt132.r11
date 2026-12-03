@@ -89,7 +89,13 @@ Tính trên 500 log gần nhất của phiên bản đang chạy (cần tối th
 | Prediction | Kết quả dự đoán thay đổi | PSI xác suất, độ lệch tỉ lệ dự đoán rời bỏ | 0.10 / 0.25; 0.03 / 0.05 |
 | Performance | Độ chính xác giảm | F1 từ feedback so với lúc huấn luyện | giảm 0.03 / 0.05 |
 
-Mức rủi ro `drift_risk_level`: `-1` chưa đủ dữ liệu, `0` thấp, `1` trung bình, `2` cao.
+**Điểm drift tổng hợp** (`overall_drift_score`):
+
+1. Đưa mỗi loại về thang 0–1 bằng cách chia cho ngưỡng cao rồi chặn ở 1. Prediction lấy giá trị lớn hơn giữa PSI và độ lệch tỉ lệ.
+2. Cộng có trọng số: data 0.4, prediction 0.3, performance 0.3. Loại chưa đủ dữ liệu bị bỏ ra, trọng số còn lại được chia lại cho tổng bằng 1.
+3. Ngưỡng 0.4 / 0.7.
+
+Mức rủi ro `drift_risk_level{drift_type}` (`data`, `prediction_psi`, `prediction_shift`, `performance`, `overall`): `-1` chưa đủ dữ liệu, `0` thấp, `1` trung bình, `2` cao.
 
 ### 2.6. Prometheus · `deploy/prometheus/` · cổng 9090
 
@@ -99,6 +105,7 @@ Thu thập metric mỗi 5 giây. Cảnh báo chỉ để thông báo, không t�
 |---|---|
 | `DataDriftHigh`, `PredictionDriftHigh` | Rủi ro mức 2 trong 2 phút |
 | `ModelPerformanceDrop` | Rủi ro performance mức 2 trong 2 phút |
+| `OverallDriftHigh` | Điểm drift tổng hợp ≥ 0.7 trong 2 phút |
 | `ApiDown`, `MonitorDown` | Không kết nối được trong 1 phút |
 
 ### 2.7. Scheduler · `churn/scheduler/`

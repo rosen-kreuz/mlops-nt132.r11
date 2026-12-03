@@ -3,7 +3,7 @@ from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
 from churn.registry.production import load_production, current_production
-from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift
+from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, combine_drift
 
 performance_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
 def reload_production_artifacts():
@@ -49,6 +49,8 @@ model_performance      = Gauge("model_performance", "Live metric computed from f
 model_performance_drop = Gauge("model_performance_drop", "Baseline metric minus live metric", ["metric"])
 model_f1_drop          = Gauge("model_f1_drop", "Baseline F1 minus live F1")
 model_labeled_samples  = Gauge("model_labeled_samples", "Labeled samples used for performance drift")
+
+overall_drift_score = Gauge("overall_drift_score", "Weighted drift score across data, prediction and performance")
 
 drift_risk_level = Gauge("drift_risk_level", "Drift risk level (-1=not enough data, 0=low, 1=medium, 2=high)", ["drift_type"])
 
@@ -108,6 +110,17 @@ def calculate_performance_drift():
     drift_risk_level.labels(drift_type="performance").set(report["risk"])
     return report
 
+def calculate_overall_drift(data_report, prediction_report, performance_report):
+    report = combine_drift(data_report, prediction_report, performance_report)
+    if report["status"] != "ok":
+        overall_drift_score.set(float("nan"))
+        drift_risk_level.labels(drift_type="overall").set(-1)
+        return report
+
+    overall_drift_score.set(report["score"])
+    drift_risk_level.labels(drift_type="overall").set(report["risk"])
+    return report
+
 @app.get("/health")
 def health():
     sync_if_needed()
@@ -121,9 +134,11 @@ def metrics():
     sync_if_needed()
 
     if artifacts is not None:
-        calculate_data_drift()
-        calculate_prediction_drift()
-        calculate_performance_drift()
+        calculate_overall_drift(
+            calculate_data_drift(),
+            calculate_prediction_drift(),
+            calculate_performance_drift(),
+        )
 
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
