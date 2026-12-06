@@ -1,7 +1,16 @@
+import pytest
 from fastapi.testclient import TestClient
+
+from churn.api import main
 from churn.api.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolated_logs(monkeypatch, tmp_path):
+    for name in ("production_logs", "prediction_logs", "feedback_logs"):
+        monkeypatch.setattr(main, name, tmp_path / f"{name}.csv")
 
 def test_health():
     response = client.get("/health")

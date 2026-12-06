@@ -49,7 +49,7 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Feature engineering | `feature_engineering.py` | Mã hoá cột phân loại, tạo 6 feature mới |
 | Preprocessing | `preprocessing.py` | Chia train/test 80/20, chuẩn hoá `StandardScaler` |
 | Train | `train.py` | Logistic Regression, Random Forest, Gradient Boosting, XGBoost; chọn F1 cao nhất |
-| Validate | `compare_models.py` | Chấp nhận khi F1 tăng ≥ 0.005 hoặc chưa có mô hình |
+| Validate | `compare_models.py` | Chấp nhận khi F1 tăng ≥ 0.005, hoặc khi MLflow xác nhận chưa có mô hình `production`. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
@@ -75,7 +75,7 @@ Mỗi phiên bản có thư mục `artifacts/versions/vN/` gồm: mô hình, sca
 | `GET /health` | Phiên bản đang chạy, `503` khi chưa có mô hình |
 | `GET /metrics` | Số request, lỗi, độ trễ |
 | `POST /admin/reload-production` | Nạp lại mô hình `production` |
-| `POST /admin/rollback_and_load` | Rollback và nạp lại, `409` khi không có bản cũ |
+| `POST /admin/rollback_and_load` | Rollback và nạp lại; `409` khi không có bản cũ, `503` khi không kết nối được MLflow |
 
 Mỗi request được ghi vào `artifacts/` (`production_logs.csv`, `prediction_logs.csv`, `feedback_logs.csv`) để Monitor đọc.
 

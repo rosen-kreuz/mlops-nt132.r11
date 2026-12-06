@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from mlflow.exceptions import MlflowException
 from pydantic import BaseModel
 from fastapi.responses import Response
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
@@ -17,13 +18,16 @@ def log(df: pd.DataFrame, path):
     else:
         df.to_csv(path, index=False)
 
+artifacts = None
+
 def reload_production_artifacts():
     global artifacts
     try:
         artifacts = load_production()
+        return True
     except Exception as e:
-        print(f"No production model loaded: {e}")
-        artifacts = None
+        print(f"Cannot load production model: {e}")
+        return False
 
 reload_production_artifacts()
 
@@ -85,7 +89,7 @@ def predict(customer: Customer):
             "Last Interaction": data["Last_Interaction"]
         }])
 
-        df_features = feature_engineering(df_features)
+        df_features = feature_engineering(df_features)[feature_names]
         log(df_features.assign(version=str(artifacts["version"])), production_logs)
 
         scaled      = scaler.transform(df_features)
@@ -145,18 +149,17 @@ def rollback_and_load():
         after_rollback_ver = rollback()
     except RuntimeError as e:
         raise HTTPException(409, str(e))
-    reload_production_artifacts()
-    return{
-        "status" : "ok",
+    except MlflowException as e:
+        raise HTTPException(503, f"Cannot reach MLflow: {e}")
+    if not reload_production_artifacts():
+        raise HTTPException(503, f"Rolled back to version {after_rollback_ver} but the API could not load it")
+    return {
+        "status": "ok",
         "current version": after_rollback_ver
     }
 
 @app.post("/admin/reload-production")
 def reload_production():
-    try:
-        reload_production_artifacts()
-        if artifacts is None:
-            raise RuntimeError("No production model available")
-        return {"status": "success", "version": artifacts["version"]}
-    except Exception as e:
-        raise HTTPException(503, str(e))
+    if not reload_production_artifacts():
+        raise HTTPException(503, "Cannot load production model")
+    return {"status": "success", "version": artifacts["version"]}

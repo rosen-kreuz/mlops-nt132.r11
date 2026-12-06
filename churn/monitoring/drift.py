@@ -101,6 +101,7 @@ def detect_performance_drift(baseline_metrics, version):
     merged = preds.merge(fbs[["prediction_id", "actual"]], on="prediction_id")
     merged = merged[merged["version"].astype(str) == str(version)].tail(500)
     if len(merged) < 100: return {"status": "insufficient_data", "message": "Not enough sample", "sample": len(merged)}
+    if merged["actual"].nunique() < 2: return {"status": "insufficient_data", "message": "Feedback has only one class", "sample": len(merged)}
 
     metrics = {
         "accuracy":  round(accuracy_score(merged["actual"], merged["prediction"]), 4),

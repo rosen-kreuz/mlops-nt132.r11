@@ -57,7 +57,7 @@ def main(auto_promote: bool = False):
         else:
             print("Current model retained.")
     else:
-        print("\nCurrent production model performs better.")
+        print("\nNew model not deployed.")
 
     print("="*60)
     print("CUSTOMER CHURN RETRAINING PIPELINE COMPLETED")
@@ -70,6 +70,9 @@ def main(auto_promote: bool = False):
 
 if __name__ == "__main__":
     import argparse
+    import logging
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--auto-promote", action="store_true")
