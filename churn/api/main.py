@@ -150,6 +150,7 @@ def rollback_and_load():
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     except MlflowException as e:
+        reload_production_artifacts()
         raise HTTPException(503, f"Cannot reach MLflow: {e}")
     if not reload_production_artifacts():
         raise HTTPException(503, f"Rolled back to version {after_rollback_ver} but the API could not load it")
