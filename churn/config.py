@@ -22,3 +22,5 @@ tracking_uri = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{uri_path}")
 
 random_state = 42
 test_size = 0.2
+
+drift_weights = {"data": 0.4, "prediction": 0.3, "performance": 0.3}

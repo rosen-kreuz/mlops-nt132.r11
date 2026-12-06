@@ -86,8 +86,13 @@ services:
     ports:
       - "3000:3000"
 
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/churn.json
+
     volumes:
       - grafana-storage:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning
+      - ./deploy/grafana/dashboards:/etc/grafana/dashboards
 
     depends_on:
       - prometheus

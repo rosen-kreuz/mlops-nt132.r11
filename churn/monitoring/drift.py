@@ -4,7 +4,7 @@ import pandas as pd
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
-from churn.config import (production_logs, prediction_logs, feedback_logs)
+from churn.config import (production_logs, prediction_logs, feedback_logs, drift_weights)
 
 psi_eps = 1e-4
 
@@ -12,6 +12,7 @@ thresholds = {
     "psi": {"warn": 0.10, "crit": 0.25},
     "f1_drop": {"warn": 0.03, "crit": 0.05},
     "positive_rate_shift": {"warn": 0.03, "crit": 0.05},
+    "overall": {"warn": 0.4, "crit": 0.7},
 }
 
 def classify_risk(value, metric):
@@ -89,7 +90,7 @@ def detect_prediction_drift(prediction_baseline, version):
         "mean_probability": logs["probability"].mean(),
         "baseline_mean_probability": prediction_baseline["mean_prob"],
         "psi_risk": classify_risk(psi, "psi"),
-        "shift_risk": classify_risk(positive_rate_shift, "positive_rate_shift")
+        "shift_risk": classify_risk(abs(positive_rate_shift), "positive_rate_shift")
     }
 
 def detect_performance_drift(baseline_metrics, version):
@@ -124,4 +125,31 @@ def detect_performance_drift(baseline_metrics, version):
         "metric_drops": drops,
         "f1_drop": f1_drop,
         "risk": classify_risk(f1_drop, "f1_drop")
+    }
+
+def normalize(value, metric):
+    return min(max(value, 0.0) / thresholds[metric]["crit"], 1.0)
+
+def combine_drift(data_report, prediction_report, performance_report):
+    scores = {}
+    if data_report["status"] == "ok":
+        scores["data"] = normalize(data_report["overall_data_drift"], "psi")
+    if prediction_report["status"] == "ok":
+        scores["prediction"] = max(
+            normalize(prediction_report["psi"], "psi"),
+            normalize(abs(prediction_report["positive_rate_shift"]), "positive_rate_shift"),
+        )
+    if performance_report["status"] == "ok":
+        scores["performance"] = normalize(performance_report["f1_drop"], "f1_drop")
+    if not scores:
+        return {"status": "insufficient_data"}
+
+    total_weight = sum(drift_weights[name] for name in scores)
+    score = sum(drift_weights[name] * value for name, value in scores.items()) / total_weight
+
+    return {
+        "status": "ok",
+        "components": {name: round(value, 4) for name, value in scores.items()},
+        "score": round(score, 4),
+        "risk": classify_risk(score, "overall")
     }
