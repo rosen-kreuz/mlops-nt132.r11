@@ -6,14 +6,17 @@ from churn.registry.production import load_production, current_production
 from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift
 
 performance_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
+artifacts, baseline = None, None
+
 def reload_production_artifacts():
     global artifacts, baseline
     try:
         artifacts = load_production()
         baseline  = artifacts["baseline"]
+        return True
     except Exception as e:
-        print(f"No production model loaded: {e}")
-        artifacts, baseline = None, None
+        print(f"Cannot load production model: {e}")
+        return False
 
 reload_production_artifacts()
 
@@ -129,10 +132,6 @@ def metrics():
 
 @app.post("/admin/reload-production")
 def reload_production():
-    try:
-        reload_production_artifacts()
-        if artifacts is None:
-            raise RuntimeError("No production model available")
-        return {"status": "success", "version": artifacts["version"]}
-    except Exception as e:
-        raise HTTPException(503, str(e))
+    if not reload_production_artifacts():
+        raise HTTPException(503, "Cannot load production model")
+    return {"status": "success", "version": artifacts["version"]}

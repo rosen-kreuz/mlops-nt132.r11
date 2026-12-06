@@ -1,14 +1,17 @@
+import logging
+
 import joblib
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
-import mlflow
-from mlflow.tracking import MlflowClient
 from mlflow.exceptions import MlflowException
 
-from churn.config import (model_name, tracking_uri, artifact_dir)
+from churn.config import artifact_dir
+from churn.registry.production import production_version
 
 MIN_F1_IMPROVEMENT = 0.005
+
+logger = logging.getLogger(__name__)
 
 def evaluate(model, X, y):
     pred = model.predict(X)
@@ -40,10 +43,13 @@ def compare_models(training_results, validation):
     new_X       = new_scaler.transform(X)
     new_metrics = evaluate(training_results["best_model"], new_X, y)
 
-    mlflow.set_tracking_uri(tracking_uri)
     try:
-        old_version = MlflowClient().get_model_version_by_alias(model_name, "production").version
-    except MlflowException:
+        old_version = production_version()
+    except MlflowException as e:
+        logger.error("Cannot check the production model in MLflow: %s", e)
+        return results(False, "Deployment stopped: cannot check the production model in MLflow", None, new_metrics)
+
+    if old_version is None:
         return results(True, "First deployment", None, new_metrics)
 
     old_dir = artifact_dir / "versions" / f"v{old_version}"
@@ -60,7 +66,6 @@ def compare_models(training_results, validation):
     print("\nRetrained Model")
     for metric, value in new_metrics.items():
         print(f"{metric:12}: {value:.4f}")
-
 
     print("\nDecision")
     print(f"Old F1: {old_metrics['F1']:.4f}")

@@ -13,16 +13,31 @@ def current_production():
     return MlflowClient().get_model_version_by_alias(model_name, "production")
 
 
-def rollback():
+def registered_aliases():
     mlflow.set_tracking_uri(tracking_uri)
-    client = MlflowClient()
-
     try:
-        previous_ver = client.get_model_version_by_alias(model_name, "archived").version
-    except MlflowException:
+        registered = MlflowClient().get_registered_model(model_name)
+    except MlflowException as e:
+        if e.error_code == "RESOURCE_DOES_NOT_EXIST":
+            return {}
+        raise
+    return {alias: str(version) for alias, version in registered.aliases.items()}
+
+
+def production_version():
+    return registered_aliases().get("production")
+
+
+def rollback():
+    aliases = registered_aliases()
+    previous_ver = aliases.get("archived")
+    current_ver = aliases.get("production")
+    if previous_ver is None:
         raise RuntimeError("No archived version to roll back to")
 
-    client.set_registered_model_alias(model_name, "archived", current_production().version)
+    client = MlflowClient()
+    if current_ver is not None:
+        client.set_registered_model_alias(model_name, "archived", current_ver)
     client.set_registered_model_alias(model_name, "production", previous_ver)
     return previous_ver
 
