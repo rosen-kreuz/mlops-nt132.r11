@@ -36,9 +36,9 @@ def rollback():
         raise RuntimeError("No archived version to roll back to")
 
     client = MlflowClient()
+    client.set_registered_model_alias(model_name, "production", previous_ver)
     if current_ver is not None:
         client.set_registered_model_alias(model_name, "archived", current_ver)
-    client.set_registered_model_alias(model_name, "production", previous_ver)
     return previous_ver
 
 

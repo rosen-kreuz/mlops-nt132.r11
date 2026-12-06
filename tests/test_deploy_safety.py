@@ -4,7 +4,7 @@ import pytest
 from mlflow.exceptions import MlflowException
 from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST
 
-from churn.registry import production
+from churn.registry import production, promote
 from churn.training import compare_models as cm
 
 
@@ -35,6 +35,34 @@ def make_client(registered=None, error=None):
 class Registered:
     def __init__(self, aliases):
         self.aliases = aliases
+
+
+class FakeRegistry:
+    def __init__(self, aliases, fail_on=None):
+        self.aliases = dict(aliases)
+        self.fail_on = fail_on
+
+    def client(self):
+        registry = self
+
+        class FakeClient:
+            def get_registered_model(self, name):
+                return Registered(dict(registry.aliases))
+
+            def set_registered_model_alias(self, name, alias, version):
+                if (alias, str(version)) == registry.fail_on:
+                    raise MlflowException("API request to http://mlflow:5000 failed with exception ConnectionError")
+                registry.aliases[alias] = str(version)
+
+            def delete_registered_model_alias(self, name, alias):
+                registry.aliases.pop(alias, None)
+
+        return FakeClient
+
+
+def use_registry(monkeypatch, registry):
+    monkeypatch.setattr(production, "MlflowClient", registry.client())
+    monkeypatch.setattr(promote, "MlflowClient", registry.client())
 
 
 @pytest.fixture
@@ -85,3 +113,41 @@ def test_missing_production_alias_is_first_deployment(monkeypatch, inputs):
 
     assert result["deploy"] is True
     assert result["reason"] == "First deployment"
+
+
+def test_promote_moves_aliases(monkeypatch):
+    registry = FakeRegistry({"production": "1", "candidate": "2"})
+    use_registry(monkeypatch, registry)
+
+    promote.promote_model("2")
+
+    assert registry.aliases == {"production": "2", "archived": "1"}
+
+
+def test_promote_failure_keeps_previous_production(monkeypatch):
+    registry = FakeRegistry({"production": "1", "candidate": "2"}, fail_on=("production", "2"))
+    use_registry(monkeypatch, registry)
+
+    with pytest.raises(MlflowException):
+        promote.promote_model("2")
+
+    assert registry.aliases["production"] == "1"
+    assert production.production_version() == "1"
+
+
+def test_rollback_moves_aliases(monkeypatch):
+    registry = FakeRegistry({"production": "2", "archived": "1"})
+    use_registry(monkeypatch, registry)
+
+    assert production.rollback() == "1"
+    assert registry.aliases == {"production": "1", "archived": "2"}
+
+
+def test_rollback_failure_keeps_aliases(monkeypatch):
+    registry = FakeRegistry({"production": "2", "archived": "1"}, fail_on=("production", "1"))
+    use_registry(monkeypatch, registry)
+
+    with pytest.raises(MlflowException):
+        production.rollback()
+
+    assert registry.aliases == {"production": "2", "archived": "1"}

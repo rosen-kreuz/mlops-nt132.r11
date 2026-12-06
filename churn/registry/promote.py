@@ -12,8 +12,6 @@ def promote_model(new_version):
     client = MlflowClient()
 
     if old_version is not None:
-        client.delete_registered_model_alias(model_name, "production")
         client.set_registered_model_alias(model_name, "archived", old_version)
-
-    client.delete_registered_model_alias(model_name, "candidate")
     client.set_registered_model_alias(model_name, "production", new_version)
+    client.delete_registered_model_alias(model_name, "candidate")
