@@ -34,7 +34,7 @@ def main(auto_promote: bool = False):
     best_metrics = training_results["results_df"].loc[training_results["best_model_name"]].to_dict()
 
     print("\nComparing with production model...")
-    compare_result = compare_models(training_results, valid_encoded)
+    compare_result = compare_models(training_results, valid_encoded, preprocessed_train["X_test"], preprocessed_train["y_test"])
     print("Comparing completed.")
 
     if compare_result["deploy"]:

@@ -28,7 +28,7 @@ Pipeline không gắn chặt với churn. Có thể dùng cho bài toán nhị p
 ## Tính năng
 
 - **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần.
-- **Kiểm định trước khi triển khai**: mô hình mới chỉ thay mô hình đang chạy khi F1 trên tập kiểm định tăng ít nhất 0.005.
+- **Kiểm định trước khi triển khai**: mô hình mới chỉ thay mô hình đang chạy khi F1 trên tập kiểm định tăng ít nhất 0.005 và F1 trên 20% tách từ tập huấn luyện giảm không quá 0.02. Lần triển khai đầu, F1 phải hơn cách luôn đoán "rời bỏ" ít nhất 0.05.
 - **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `production` (đang chạy) hoặc `archived` (bản trước).
 - **API dự đoán**: FastAPI nhận dữ liệu khách hàng, trả kết quả, và nhận lại kết quả thật để đo độ chính xác.
 - **Giám sát drift**: phát hiện 3 dấu hiệu mô hình xuống cấp (xem [Giám sát](#giám-sát)).
