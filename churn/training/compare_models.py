@@ -1,6 +1,7 @@
 import logging
 
 import joblib
+import numpy as np
 
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
@@ -9,7 +10,9 @@ from mlflow.exceptions import MlflowException
 from churn.config import artifact_dir
 from churn.registry.production import production_version
 
+MIN_F1_OVER_BASELINE = 0.05
 MIN_F1_IMPROVEMENT = 0.005
+MAX_F1_DROP = 0.02
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +36,7 @@ def results(deploy, reason, old_metrics, new_metrics):
         "new_metrics": new_metrics
     }
 
-def compare_models(training_results, validation):
+def compare_models(training_results, validation, X_test, y_test):
 
     X = validation.drop(columns=["CustomerID", "Churn"])
     y = validation["Churn"].astype(int)
@@ -50,6 +53,9 @@ def compare_models(training_results, validation):
         return results(False, "Deployment stopped: cannot check the production model in MLflow", None, new_metrics)
 
     if old_version is None:
+        required = f1_score(y, np.ones(len(y), dtype=int)) + MIN_F1_OVER_BASELINE
+        if new_metrics["F1"] < required:
+            return results(False, f"First deployment rejected: F1 {new_metrics['F1']:.4f} below {required:.4f}", None, new_metrics)
         return results(True, "First deployment", None, new_metrics)
 
     old_dir = artifact_dir / "versions" / f"v{old_version}"
@@ -58,6 +64,9 @@ def compare_models(training_results, validation):
 
     old_X = old_scaler.transform(X)
     old_metrics = evaluate(old_model, old_X, y)
+
+    old_test_f1 = f1_score(y_test, old_model.predict(old_scaler.transform(X_test)))
+    new_test_f1 = f1_score(y_test, training_results["best_model"].predict(new_scaler.transform(X_test)))
 
     print("\nProduction Model")
     for metric, value in old_metrics.items():
@@ -70,6 +79,17 @@ def compare_models(training_results, validation):
     print("\nDecision")
     print(f"Old F1: {old_metrics['F1']:.4f}")
     print(f"New F1: {new_metrics['F1']:.4f}")
+    print(f"Old F1 on test split: {old_test_f1:.4f}")
+    print(f"New F1 on test split: {new_test_f1:.4f}")
+
+    drop = old_test_f1 - new_test_f1
+    if drop > MAX_F1_DROP:
+        return results(
+            False,
+            f"F1 on test split dropped by {drop:.4f}",
+            old_metrics,
+            new_metrics
+        )
 
     improvement = new_metrics["F1"] - old_metrics["F1"]
     if improvement >= MIN_F1_IMPROVEMENT:

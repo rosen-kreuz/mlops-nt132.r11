@@ -69,7 +69,7 @@ def use_registry(monkeypatch, registry):
 def inputs():
     validation = pd.DataFrame({"CustomerID": range(4), "x": [0.1, 0.9, 0.2, 0.8], "Churn": [0, 1, 0, 1]})
     training_results = {"scaler": IdentityScaler(), "best_model": ThresholdModel()}
-    return training_results, validation
+    return training_results, validation, validation[["x"]], validation["Churn"]
 
 
 def test_connection_error_stops_deploy(monkeypatch, inputs):
