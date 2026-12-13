@@ -37,16 +37,20 @@ def rollback():
     current_ver = aliases.get("production")
     if previous_ver is None:
         raise RuntimeError("No archived version to roll back to")
+    if previous_ver == current_ver:
+        raise RuntimeError(f"Production and archived both point to version {current_ver}, no earlier version to roll back to")
 
     client = MlflowClient()
     client.set_registered_model_alias(model_name, "production", previous_ver)
 
+    warning = None
     if current_ver is not None:
         try:
             client.set_registered_model_alias(model_name, "archived", current_ver)
         except MlflowException as e:
-            logger.warning("Rolled back to version %s but alias archived was not moved to %s: %s", previous_ver, current_ver, e)
-    return previous_ver
+            warning = f"Alias archived was not moved to version {current_ver}: {e}"
+            logger.warning("Rolled back to version %s. %s", previous_ver, warning)
+    return previous_ver, warning
 
 
 def load_production():

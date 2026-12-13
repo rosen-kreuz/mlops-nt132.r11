@@ -142,7 +142,7 @@ def test_rollback_moves_aliases(monkeypatch):
     registry = FakeRegistry({"production": "2", "archived": "1"})
     use_registry(monkeypatch, registry)
 
-    assert production.rollback() == "1"
+    assert production.rollback() == ("1", None)
     assert registry.aliases == {"production": "1", "archived": "2"}
 
 
@@ -169,5 +169,30 @@ def test_rollback_archived_failure_still_rolls_back(monkeypatch):
     registry = FakeRegistry({"production": "2", "archived": "1"}, fail_on=("archived", "2"))
     use_registry(monkeypatch, registry)
 
-    assert production.rollback() == "1"
+    version, warning = production.rollback()
+
+    assert version == "1"
+    assert "archived" in warning
     assert registry.aliases == {"production": "1", "archived": "1"}
+
+    with pytest.raises(RuntimeError):
+        production.rollback()
+    assert registry.aliases == {"production": "1", "archived": "1"}
+
+
+def test_rollback_api_reports_warning_then_conflict(monkeypatch):
+    from fastapi.testclient import TestClient
+    from churn.api import main
+
+    registry = FakeRegistry({"production": "2", "archived": "1"}, fail_on=("archived", "2"))
+    use_registry(monkeypatch, registry)
+    monkeypatch.setattr(main, "reload_production_artifacts", lambda: True)
+    client = TestClient(main.app)
+
+    first = client.post("/admin/rollback_and_load")
+    assert first.status_code == 200
+    assert first.json()["current version"] == "1"
+    assert "warning" in first.json()
+
+    second = client.post("/admin/rollback_and_load")
+    assert second.status_code == 409
