@@ -49,7 +49,7 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Feature engineering | `feature_engineering.py` | Mã hoá cột phân loại, tạo 6 feature mới |
 | Preprocessing | `preprocessing.py` | Chia train/test 80/20, chuẩn hoá `StandardScaler` |
 | Train | `train.py` | Logistic Regression, Random Forest, Gradient Boosting, XGBoost; chọn F1 cao nhất |
-| Validate | `compare_models.py` | Chấp nhận khi F1 tăng ≥ 0.005, hoặc khi MLflow xác nhận chưa có mô hình `production`. Không kết nối được MLflow thì dừng deploy |
+| Validate | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
