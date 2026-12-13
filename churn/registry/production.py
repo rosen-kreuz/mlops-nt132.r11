@@ -1,4 +1,5 @@
 import json
+import logging
 
 import joblib
 import mlflow
@@ -6,6 +7,8 @@ from mlflow.exceptions import MlflowException
 from mlflow.tracking import MlflowClient
 
 from churn.config import artifact_dir, model_name, tracking_uri
+
+logger = logging.getLogger(__name__)
 
 
 def current_production():
@@ -34,12 +37,20 @@ def rollback():
     current_ver = aliases.get("production")
     if previous_ver is None:
         raise RuntimeError("No archived version to roll back to")
+    if previous_ver == current_ver:
+        raise RuntimeError(f"Production and archived both point to version {current_ver}, no earlier version to roll back to")
 
     client = MlflowClient()
     client.set_registered_model_alias(model_name, "production", previous_ver)
+
+    warning = None
     if current_ver is not None:
-        client.set_registered_model_alias(model_name, "archived", current_ver)
-    return previous_ver
+        try:
+            client.set_registered_model_alias(model_name, "archived", current_ver)
+        except MlflowException as e:
+            warning = f"Alias archived was not moved to version {current_ver}: {e}"
+            logger.warning("Rolled back to version %s. %s", previous_ver, warning)
+    return previous_ver, warning
 
 
 def load_production():

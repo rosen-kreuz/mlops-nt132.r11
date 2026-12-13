@@ -146,7 +146,7 @@ def feedback (fb : FeedBack):
 @app.post("/admin/rollback_and_load")
 def rollback_and_load():
     try:
-        after_rollback_ver = rollback()
+        after_rollback_ver, warning = rollback()
     except RuntimeError as e:
         raise HTTPException(409, str(e))
     except MlflowException as e:
@@ -154,10 +154,13 @@ def rollback_and_load():
         raise HTTPException(503, f"Cannot reach MLflow: {e}")
     if not reload_production_artifacts():
         raise HTTPException(503, f"Rolled back to version {after_rollback_ver} but the API could not load it")
-    return {
+    response = {
         "status": "ok",
         "current version": after_rollback_ver
     }
+    if warning:
+        response["warning"] = warning
+    return response
 
 @app.post("/admin/reload-production")
 def reload_production():
