@@ -9,6 +9,8 @@ from datetime import datetime
 import requests
 from apscheduler.schedulers.blocking import BlockingScheduler
 
+from churn.registry.production import production_version
+
 RETRAIN_INTERVAL_MINUTES = int(os.getenv("RETRAIN_INTERVAL_MINUTES", 30 * 24 * 60))
 MLFLOW_URL = os.getenv("MLFLOW_TRACKING_URI", "http://mlflow:5000")
 SERVICES = {
@@ -40,8 +42,13 @@ def reload_services():
 
 def retraining_job():
     logging.info("Retraining started")
+    before = production_version()
     subprocess.run([sys.executable, "-m", "churn.training.pipeline", "--auto-promote"], check=True)
+    after = production_version()
     logging.info("Retraining completed")
+    if after is None or after == before:
+        logging.info("Production model unchanged, services not reloaded")
+        return
     reload_services()
 
 

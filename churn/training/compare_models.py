@@ -13,6 +13,7 @@ from churn.registry.production import production_version
 MIN_F1_OVER_BASELINE = 0.05
 MIN_F1_IMPROVEMENT = 0.005
 MAX_F1_DROP = 0.02
+EPS = 1e-9
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +54,8 @@ def compare_models(training_results, validation, X_test, y_test):
         return results(False, "Deployment stopped: cannot check the production model in MLflow", None, new_metrics)
 
     if old_version is None:
-        required = f1_score(y, np.ones(len(y), dtype=int)) + MIN_F1_OVER_BASELINE
-        if new_metrics["F1"] < required:
-            return results(False, f"First deployment rejected: F1 {new_metrics['F1']:.4f} below {required:.4f}", None, new_metrics)
-        return results(True, "First deployment", None, new_metrics)
+        deploy, reason = first_deploy_gate(new_metrics["F1"], f1_score(y, np.ones(len(y), dtype=int)))
+        return results(deploy, reason, None, new_metrics)
 
     old_dir = artifact_dir / "versions" / f"v{old_version}"
     old_model = joblib.load(old_dir / "churn_model.pkl")
@@ -82,27 +81,23 @@ def compare_models(training_results, validation, X_test, y_test):
     print(f"Old F1 on test split: {old_test_f1:.4f}")
     print(f"New F1 on test split: {new_test_f1:.4f}")
 
+    deploy, reason = retrain_gate(old_metrics["F1"], new_metrics["F1"], old_test_f1, new_test_f1)
+    return results(deploy, reason, old_metrics, new_metrics)
+
+
+def first_deploy_gate(new_f1, baseline_f1):
+    required = baseline_f1 + MIN_F1_OVER_BASELINE
+    if new_f1 + EPS < required:
+        return False, f"First deployment rejected: F1 {new_f1:.4f} below {required:.4f}"
+    return True, "First deployment"
+
+
+def retrain_gate(old_f1, new_f1, old_test_f1, new_test_f1):
     drop = old_test_f1 - new_test_f1
-    if drop > MAX_F1_DROP:
-        return results(
-            False,
-            f"F1 on test split dropped by {drop:.4f}",
-            old_metrics,
-            new_metrics
-        )
+    if drop > MAX_F1_DROP + EPS:
+        return False, f"F1 on test split dropped by {drop:.4f}"
 
-    improvement = new_metrics["F1"] - old_metrics["F1"]
-    if improvement >= MIN_F1_IMPROVEMENT:
-        return results(
-            True,
-            f"F1 improved by {improvement:.4f}",
-            old_metrics,
-            new_metrics
-        )
-
-    return results(
-        False,
-        f"F1 improvement {improvement:.4f} below threshold",
-        old_metrics,
-        new_metrics
-    )
+    improvement = new_f1 - old_f1
+    if improvement + EPS >= MIN_F1_IMPROVEMENT:
+        return True, f"F1 improved by {improvement:.4f}"
+    return False, f"F1 improvement {improvement:.4f} below threshold"

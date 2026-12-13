@@ -62,3 +62,21 @@ def test_retrain_needs_minimum_improvement(monkeypatch, tmp_path, new_errors, de
 @pytest.mark.parametrize("new_errors, deploy", [(0, True), (10, True), (30, False), (1000, False)])
 def test_retrain_must_not_drop_on_test_split(monkeypatch, tmp_path, new_errors, deploy):
     assert run_gate(monkeypatch, tmp_path, (100, 0), (0, new_errors)) is deploy
+
+
+@pytest.mark.parametrize("baseline", [0.643, 0.6, 0.6667])
+def test_first_deployment_at_threshold_passes(baseline):
+    assert cm.first_deploy_gate(round(baseline + 0.05, 4), baseline)[0] is True
+    assert cm.first_deploy_gate(round(baseline + 0.0499, 4), baseline)[0] is False
+
+
+@pytest.mark.parametrize("old", [0.56, 0.6, 0.7, 0.71])
+def test_improvement_at_threshold_passes(old):
+    assert cm.retrain_gate(old, round(old + 0.005, 4), 0.8, 0.8)[0] is True
+    assert cm.retrain_gate(old, round(old + 0.0049, 4), 0.8, 0.8)[0] is False
+
+
+@pytest.mark.parametrize("old_test", [0.7, 0.72, 0.8])
+def test_test_split_drop_at_threshold_passes(old_test):
+    assert cm.retrain_gate(0.7, 0.71, old_test, round(old_test - 0.02, 4))[0] is True
+    assert cm.retrain_gate(0.7, 0.71, old_test, round(old_test - 0.0201, 4))[0] is False
