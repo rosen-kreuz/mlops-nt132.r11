@@ -70,12 +70,14 @@ training_info    = Gauge("training_info", "Details of the latest training", ["ve
 def update_training_status():
     training_info.clear()
     training_f1.clear()
+    record = read_status()
     try:
-        waiting_version.set(int(candidate_version() or 0))
+        candidate = candidate_version()
+        waiting = record and record.get("status") == "waiting" and record.get("version") == candidate
+        waiting_version.set(int(candidate) if candidate and waiting else 0)
     except Exception:
         waiting_version.set(float("nan"))
 
-    record = read_status()
     if record is None:
         training_state.set(float("nan"))
         training_updated.set(float("nan"))

@@ -90,6 +90,34 @@ def test_many_unseen_values_are_drift(logs):
     assert drift.detect_data_drift(BASELINE, "1")["drifted_features"] == ["Plan"]
 
 
+@pytest.mark.parametrize("remaining", [0, 1])
+def test_new_category_replacing_a_whole_group_is_drift(logs, remaining):
+    plan = [remaining] * 250 + [7] * 250
+    write_features(logs, np.arange(500) % 10, plan=plan)
+    report = drift.detect_data_drift(BASELINE, "1")
+    assert report["drifted_features"] == ["Plan"]
+    assert report["features"]["Plan"]["p_value"] == 0
+
+
+@pytest.mark.parametrize("unseen, risk", [(4, 0), (5, 2), (500, 2)])
+def test_unseen_category_threshold_for_constant_feature(unseen, risk):
+    actual = [(500 - unseen) / 500, unseen / 500]
+    p_value = drift.chi_square_p_value([1, 0], actual, 500)
+    assert drift.classify_p_value(p_value, 1) == risk
+
+
+@pytest.mark.parametrize("positives, errors", [(0, 0), (0, 500), (500, 0), (500, 500)])
+def test_single_class_feedback_still_measures_error(logs, positives, errors):
+    write_predictions(logs, positives, errors)
+    report = drift.detect_performance_drift(METRICS, "1")
+    assert report["status"] == "ok"
+    assert report["labeled_samples"] == 500
+    assert report["risk"] == (2 if errors else 0)
+    assert report["error_rate"] == errors / 500
+    assert np.isnan(report["current_metrics"]["roc_auc"])
+    assert np.isnan(report["metric_drops"]["roc_auc"])
+
+
 def test_not_enough_samples(logs):
     write_features(logs, np.arange(499) % 10, n=499)
     write_predictions(logs, 200, n=499)

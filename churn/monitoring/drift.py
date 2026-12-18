@@ -43,8 +43,17 @@ def rate_z_score(rate, baseline_rate, samples):
 
 def chi_square_p_value(expected, actual, samples):
     expected = np.asarray(expected, float)
-    expected_counts = expected / expected.sum() * samples
     actual_counts = np.asarray(actual, float) * samples
+
+    # A new category must not cancel a drop in an existing category. Ignore
+    # isolated unknowns, but a populated bin with zero null mass is impossible.
+    known = expected > 0
+    unseen = int(round(actual_counts[~known].sum()))
+    if unseen >= min_expected_count:
+        return 0.0
+    expected = expected[known]
+    actual_counts = actual_counts[known]
+    expected_counts = expected / expected.sum() * actual_counts.sum()
 
     # The test is unreliable on rare bins, so merge them first
     order = np.argsort(expected_counts)
@@ -140,14 +149,15 @@ def detect_performance_drift(baseline_metrics, version):
     merged = preds.merge(fbs[["prediction_id", "actual"]], on="prediction_id")
     merged = merged[merged["version"].astype(str) == str(version)].tail(window_size)
     if len(merged) < min_samples: return {"status": "insufficient_data", "message": "Not enough sample", "sample": len(merged)}
-    if merged["actual"].nunique() < 2: return {"status": "insufficient_data", "message": "Feedback has only one class", "sample": len(merged)}
-
+    # The error rate is still defined when the feedback contains one class.
+    has_both_classes = merged["actual"].nunique() == 2
     metrics = {
         "accuracy":  round(accuracy_score(merged["actual"], merged["prediction"]), 4),
-        "precision": round(precision_score(merged["actual"], merged["prediction"]), 4),
-        "recall":  round(recall_score(merged["actual"], merged["prediction"]), 4),
-        "f1_score":  round(f1_score(merged["actual"], merged["prediction"]), 4),
-        "roc_auc":  round(roc_auc_score(merged["actual"], merged["probability"]), 4)
+        "precision": round(precision_score(merged["actual"], merged["prediction"], zero_division=0), 4),
+        "recall":  round(recall_score(merged["actual"], merged["prediction"], zero_division=0), 4),
+        "f1_score":  round(f1_score(merged["actual"], merged["prediction"], zero_division=0), 4),
+        "roc_auc": round(roc_auc_score(merged["actual"], merged["probability"]), 4)
+                   if has_both_classes else float("nan"),
     }
 
     drops = {}

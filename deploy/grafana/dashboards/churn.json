@@ -212,7 +212,7 @@
         "graphMode": "none",
         "textMode": "value"
       },
-      "description": "Đọc từ alias candidate trên MLflow."
+      "description": "Hiển thị phiên bản candidate trên MLflow khi khớp với kết quả chờ duyệt của lần huấn luyện gần nhất."
     },
     {
       "id": 24,
@@ -421,7 +421,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Duyệt: `make approve`\n\nTừ chối: `make reject`\n\nXem chi tiết phiên bản trên [MLflow](http://localhost:5000)."
+        "content": "Thay N bằng số phiên bản đã xem.\n\nDuyệt bằng `make approve VERSION=N`\n\nTừ chối bằng `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
       }
     },
     {

@@ -92,7 +92,7 @@ Yêu cầu: Docker Desktop, Python 3.12+ (cho script kiểm tra), `make` (không
 git clone https://github.com/rosen-kreuz/mlops-nt132.r11.git
 cd mlops-nt132.r11
 make up
-make approve     # khi Grafana báo CHỜ DUYỆT
+make approve VERSION=1  # ví dụ khi Grafana báo CHỜ DUYỆT cho phiên bản 1
 make smoke
 ```
 
@@ -128,13 +128,17 @@ make smoke
 | `make smoke` | `python scripts/smoke_test.py` | Kiểm tra toàn bộ hệ thống |
 | `make logs S=scheduler` | `docker compose logs -f scheduler` | Xem log một dịch vụ |
 | `make retrain` | `docker compose exec scheduler python -m churn.scheduler.main --once` | Huấn luyện lại ngay |
-| `make approve` | `docker compose exec scheduler python -m churn.registry.approve` | Duyệt mô hình đang chờ, đưa lên production và nạp vào API |
-| `make reject` | `docker compose exec scheduler python -m churn.registry.approve --reject` | Từ chối mô hình đang chờ |
+| `make approve VERSION=N` | `docker compose exec scheduler python -m churn.registry.approve --version N` | Duyệt phiên bản N và nạp lại API, Monitor |
+| `make reject VERSION=N` | `docker compose exec scheduler python -m churn.registry.approve --version N --reject` | Từ chối phiên bản N |
 | `make rollback` | `curl -X POST http://localhost:8000/admin/rollback_and_load` | Quay về phiên bản trước |
 | `make traffic` | `python scripts/generate_traffic.py --n 500` | Gửi dữ liệu giả lập để có drift |
 | `make test` | `MLFLOW_TRACKING_URI=http://localhost:5000 python -m pytest` | Chạy test |
 | `make down` | `docker compose down` | Dừng hệ thống |
 | `make clean` | `docker compose down -v` và xoá `artifacts/` | Xoá toàn bộ dữ liệu |
+
+Thay `N` bằng số phiên bản đã kiểm tra trên Grafana. Nếu đang huấn luyện, có người khác đang duyệt hoặc phiên bản đã đổi, hãy xem lại kết quả trước khi chạy lại lệnh. Chỉ duyệt khi phiên bản và F1 cùng thuộc lần huấn luyện đang chờ.
+
+Sau khi đổi `production`, hệ thống vẫn yêu cầu cả API và Monitor nạp lại dù ghi tag hoặc trạng thái gặp lỗi. Nếu lệnh báo lỗi, kiểm tra phiên bản ở `/health` của từng dịch vụ. Gọi `POST /admin/reload-production` trên dịch vụ chưa đồng bộ.
 
 `make traffic` và `make test` cần `pip install -r requirements.txt`.
 
@@ -153,11 +157,13 @@ python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 python -m churn.training.pipeline
-python -m churn.registry.approve   # báo api, monitor chưa nạp lại là bình thường vì chưa chạy
+python -m churn.registry.approve --version 1  # thay 1 bằng số phiên bản vừa xem
 uvicorn churn.api.main:app --port 8000
 uvicorn churn.monitoring.main:app --port 8001
 python -m pytest
 ```
+
+Khi chạy cục bộ, đọc số phiên bản và F1 trong `artifacts/training_status.json`. Nếu API và Monitor chưa khởi động, lệnh duyệt có thể báo lỗi nạp lại sau khi đã đổi `production`. Hai dịch vụ sẽ đọc phiên bản mới khi khởi động.
 
 ## Cấu trúc
 

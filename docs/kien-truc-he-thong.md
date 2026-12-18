@@ -55,7 +55,7 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
 | Candidate | `registry/register.py` | Gắn `candidate` sau khi lưu xong, pipeline dừng tại đây |
-| Approve | `registry/approve.py` | Người quản trị chạy `make approve`: promote, rồi nạp lại API và Monitor. `make reject` bỏ nhãn `candidate` |
+| Approve | `registry/approve.py` | Duyệt đúng phiên bản bằng `make approve VERSION=N` để đổi production và nạp lại API, Monitor. `make reject VERSION=N` bỏ nhãn `candidate` của phiên bản N |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
 
 Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Score`, `Tenure_Group_Num`, `High_Support_Risk`, `High_Payment_Risk`, cùng hai cột mã hoá `Subscription_Type_Num`, `Contract_Length_Num`.
@@ -69,6 +69,8 @@ Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Sco
 | `archived` | Bản production trước, dùng để rollback |
 
 Mỗi phiên bản có thư mục `artifacts/versions/vN/` gồm: mô hình, scaler, `metadata.json` (metrics, danh sách feature), `baseline.json` (phân bố feature lúc huấn luyện), `prediction_baseline.json` (phân bố xác suất dự đoán).
+
+Các lệnh huấn luyện, duyệt và từ chối dùng chung khóa `artifacts/training_status.lock`. Người quản trị lấy N từ Grafana. Lệnh duyệt kiểm tra N với cả nhãn `candidate` trong MLflow và kết quả `waiting` trong `training_status.json`. Khi đổi `production` thành công, lỗi ghi tag hoặc tệp trạng thái được báo riêng. Hệ thống vẫn yêu cầu cả hai dịch vụ nạp lại và kiểm tra phiên bản trả về.
 
 ### 2.4. API · `churn/api/` · cổng 8000
 
@@ -99,6 +101,10 @@ Cách tính ngưỡng:
 - **0.05 và 0.0027** là mức ý nghĩa tương ứng với 2σ và 3σ, chia cho số feature theo Bonferroni để kiểm tra nhiều feature không làm tăng báo nhầm [3].
 - **PSI** với ngưỡng 0.10 / 0.25 theo Lewis [4]. Với data drift, PSI chỉ cho biết độ lớn, không quyết định mức rủi ro.
 - **Mức tổng hợp** (`overall`) lấy mức cao nhất trong các loại: một loại báo drift là đủ [5].
+
+Khi một nhóm chưa xuất hiện trong dữ liệu huấn luyện, xác suất kỳ vọng của nhóm đó bằng 0. Hệ thống bỏ qua tối đa 4 mẫu lẻ thuộc các nhóm mới rồi chuẩn hóa lại số lượng kỳ vọng trên phần còn lại. Từ 5 mẫu mới trong 500 lượt, hệ thống báo rủi ro cao với p-value bằng 0. Đây là quy tắc vận hành của dự án để tránh gộp nhóm mới vào nhóm cũ và bỏ sót thay đổi.
+
+Khi đủ 500 phản hồi nhưng tất cả cùng một nhãn, Monitor vẫn tính tỉ lệ đoán sai và rủi ro hiệu năng. ROC-AUC và mức giảm ROC-AUC được xuất dưới dạng `NaN`.
 
 Chi-square nhạy với cả feature ít quan trọng, nên cần xem thêm PSI và trọng số (`weight_*`) trước khi quyết định retrain.
 

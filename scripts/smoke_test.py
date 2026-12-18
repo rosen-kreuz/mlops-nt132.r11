@@ -39,7 +39,7 @@ def wait_for_model(api, timeout):
             return True
         if time.time() > deadline:
             return False
-        print(f"  waiting for a production model, approve it with "make approve" ({int(deadline - time.time())}s left)...")
+        print(f"  waiting for a production model, use 'make approve VERSION=N' with the version from Grafana ({int(deadline - time.time())}s left)...")
         time.sleep(15)
 
 

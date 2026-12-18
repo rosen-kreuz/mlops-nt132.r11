@@ -2,7 +2,15 @@ import json
 import os
 from datetime import datetime, timezone
 
+from filelock import FileLock
+
 from churn.config import training_status
+
+
+def decision_lock():
+    # The scheduled job and manual commands share the artifacts volume.
+    training_status.parent.mkdir(parents=True, exist_ok=True)
+    return FileLock(training_status.with_suffix(".lock"))
 
 
 def read_status():

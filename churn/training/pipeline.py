@@ -5,7 +5,7 @@ from churn.training.feature_engineering import feature_engineering
 from churn.training.load_data import load_data
 from churn.training.preprocessing import preprocessing
 from churn.training.save_artifacts import save_artifacts
-from churn.training.status import write_status
+from churn.training.status import decision_lock, write_status
 from churn.training.train import train_models
 
 
@@ -74,12 +74,13 @@ def main():
         print(f"Reason: {compare_result['reason']}")
 
 def run():
-    write_status("running")
-    try:
-        main()
-    except Exception as e:
-        write_status("failed", reason=f"{type(e).__name__}: {e}"[:300])
-        raise
+    with decision_lock():
+        write_status("running")
+        try:
+            main()
+        except Exception as e:
+            write_status("failed", reason=f"{type(e).__name__}: {e}"[:300])
+            raise
 
 
 if __name__ == "__main__":

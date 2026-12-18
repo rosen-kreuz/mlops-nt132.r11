@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 import requests
 from prometheus_client import REGISTRY
+from mlflow.exceptions import MlflowException
 
 from churn.registry import approve, production, promote
 from churn.training import pipeline, status
@@ -62,7 +63,7 @@ def test_approve_deploys_candidate_and_reloads(use):
     registry = use({"production": "1", "candidate": "2"})
     status.write_status("waiting", version="2", reason="F1 improved")
 
-    assert approve.approve() == 0
+    assert approve.main(["--version", "2"]) == 0
 
     assert registry.aliases == {"production": "2", "archived": "1"}
     assert registry.tags == {("2", "approval"): "approved"}
@@ -75,7 +76,7 @@ def test_reject_keeps_production(use):
     registry = use({"production": "1", "candidate": "2"})
     status.write_status("waiting", version="2")
 
-    assert approve.reject() == 0
+    assert approve.main(["--reject", "--version", "2"]) == 0
 
     assert registry.aliases == {"production": "1"}
     assert registry.tags == {("2", "approval"): "rejected"}
@@ -84,35 +85,99 @@ def test_reject_keeps_production(use):
 
 
 @pytest.mark.parametrize("aliases", [{}, {"production": "1"}, {"production": "2", "candidate": "2"}])
-@pytest.mark.parametrize("decide", [approve.approve, approve.reject])
-def test_nothing_to_decide(use, aliases, decide):
+@pytest.mark.parametrize("reject", [True, False])
+def test_nothing_to_decide(use, aliases, reject):
     registry = use(aliases)
 
-    assert decide() == 1
+    assert approve.decide("2", reject=reject) == 1
     assert registry.aliases == aliases
+
+
+@pytest.mark.parametrize("args", [[], ["--reject"], ["--version", "abc"]])
+def test_version_is_required(args):
+    with pytest.raises(SystemExit) as exc:
+        approve.main(args)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("reject", [True, False])
+def test_changed_candidate_is_never_decided(use, reject):
+    aliases = {"production": "1", "candidate": "3"}
+    registry = use(aliases)
+    status.write_status("waiting", version="3")
+    assert approve.decide("2", reject=reject) == 1
+    assert registry.aliases == aliases
+    assert registry.reloaded == [] and registry.tags == {}
+    assert status.read_status()["status"] == "waiting"
+
+
+@pytest.mark.parametrize("reject", [True, False])
+def test_decision_is_blocked_while_training_or_another_decision_holds_lock(use, reject):
+    registry = use({"candidate": "2"})
+    status.write_status("waiting", version="2")
+    with status.decision_lock():
+        assert approve.decide("2", reject=reject) == 1
+    assert registry.aliases == {"candidate": "2"}
+    assert registry.reloaded == []
+
+
+@pytest.mark.parametrize("failure", ["tag", "status"])
+def test_recording_error_does_not_skip_reload(use, monkeypatch, failure, capsys):
+    registry = use({"production": "1", "candidate": "2"})
+    status.write_status("waiting", version="2")
+
+    def fail(*args):
+        raise MlflowException("write failed")
+
+    if failure == "tag":
+        monkeypatch.setattr(registry, "set_model_version_tag", fail)
+    else:
+        monkeypatch.setattr(approve, "update_status", fail)
+    assert approve.decide(2) == 1
+    assert registry.aliases == {"production": "2", "archived": "1"}
+    assert len(registry.reloaded) == 2
+    assert "recording the decision failed" in capsys.readouterr().out
+    if failure == "tag":
+        assert status.read_status()["status"] == "approved"
+    else:
+        assert registry.tags[("2", "approval")] == "approved"
 
 
 def test_reload_failure_is_reported(use):
     registry = use({"candidate": "1"}, reload_error=requests.ConnectionError("down"))
+    status.write_status("waiting", version="1")
 
-    assert approve.approve() == 1
+    assert approve.decide("1") == 1
     assert registry.aliases == {"production": "1"}
 
 
-def test_decision_does_not_overwrite_newer_training(use):
-    use({"production": "1", "candidate": "2"})
-    status.write_status("running")
+def test_reload_of_unexpected_version_is_reported(use):
+    registry = use({"candidate": "3"})  # The two services still report v2
+    status.write_status("waiting", version="3")
+    assert approve.decide("3") == 1
+    assert len(registry.reloaded) == 2
 
-    approve.approve()
 
-    assert status.read_status()["status"] == "running"
+@pytest.mark.parametrize("state", ["running", "kept", "failed", "waiting"])
+def test_stale_approval_does_not_overwrite_newer_training(use, state):
+    registry = use({"production": "1", "candidate": "2"})
+    status.write_status(state, version="3")
+    assert approve.decide("2") == 1
+    assert registry.aliases == {"production": "1", "candidate": "2"}
+    assert status.read_status()["status"] == state
+    assert not registry.reloaded
 
 
 @pytest.fixture
 def fake_training(monkeypatch):
     def setup(deploy):
         calls = []
-        frame = pd.DataFrame({"x": [1]})
+        frame = pd.DataFrame({
+            "CustomerID": range(10), "Age": 30, "Tenure": range(10),
+            "Usage Frequency": 20, "Support Calls": 1, "Payment Delay": 0,
+            "Subscription Type": "Basic", "Contract Length": "Monthly",
+            "Total Spend": 500, "Last Interaction": 5, "Churn": [0, 1] * 5,
+        })
         result = {
             "results_df": pd.DataFrame({"F1 Score": [0.9]}, index=["XGBoost"]),
             "best_model_name": "XGBoost", "best_model_uri": "uri", "best_model": None,
@@ -184,3 +249,8 @@ def test_monitor_exports_training_status(monkeypatch):
     assert REGISTRY.get_sample_value("training_f1", {"model": "old", "dataset": "valid"}) is None
     assert REGISTRY.get_sample_value("training_f1", {"model": "new", "dataset": "valid"}) == 0.85
     assert REGISTRY.get_sample_value("training_info", {"version": "2", "algorithm": "XGBoost", "reason": "First deployment"}) == 1
+
+    status.write_status("kept", f1={"new_valid": 0.71})
+    monitor.update_training_status()
+    assert REGISTRY.get_sample_value("model_waiting_approval_version") == 0
+    assert REGISTRY.get_sample_value("training_state") == 3
