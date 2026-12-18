@@ -1,5 +1,9 @@
+from math import ceil
+
 import numpy as np
 import pandas as pd
+
+from churn.config import test_size
 
 VALUE_RANGES = {
     "Age": (0, 120),
@@ -15,7 +19,13 @@ ALLOWED_VALUES = {
     "Contract Length": ["Monthly", "Quarterly", "Annual"],
     "Churn": [0, 1],
 }
-REQUIRED_COLUMNS = ["CustomerID", *VALUE_RANGES, *ALLOWED_VALUES]
+# Keep the original CSV order, including for models trained before validation.
+COLUMNS = [
+    "CustomerID", "Age", "Gender", "Tenure", "Usage Frequency", "Support Calls",
+    "Payment Delay", "Subscription Type", "Contract Length", "Total Spend",
+    "Last Interaction", "Churn",
+]
+REQUIRED_COLUMNS = [column for column in COLUMNS if column != "Gender"]
 MAX_REMOVED_RATIO = 0.1
 
 
@@ -23,7 +33,7 @@ class DataValidationError(ValueError):
     pass
 
 
-def validate_data(df, name):
+def validate_data(df, name, *, for_training=True):
     missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
     if missing:
         raise DataValidationError(f"{name}: missing columns {missing}")
@@ -31,7 +41,7 @@ def validate_data(df, name):
         raise DataValidationError(f"{name}: no rows")
 
     # Unknown columns would otherwise become model features
-    df = df[[column for column in df.columns if column in [*REQUIRED_COLUMNS, "Gender"]]].copy()
+    df = df[[column for column in COLUMNS if column in df.columns]].copy()
 
     for column in [*VALUE_RANGES, "Churn"]:
         numeric = pd.to_numeric(df[column], errors="coerce")
@@ -50,7 +60,7 @@ def validate_data(df, name):
     out_of_range &= ~empty
 
     valid = df[~empty & ~out_of_range]
-    duplicated = valid.duplicated(subset=valid.columns.drop("CustomerID"))
+    duplicated = valid.duplicated(subset=[*VALUE_RANGES, *ALLOWED_VALUES])
     clean = valid[~duplicated].reset_index(drop=True)
 
     removed = len(df) - len(clean)
@@ -58,7 +68,10 @@ def validate_data(df, name):
 
     if removed > MAX_REMOVED_RATIO * len(df):
         raise DataValidationError(f"{name}: {removed}/{len(df)} rows are invalid, limit is {MAX_REMOVED_RATIO:.0%}")
-    if clean["Churn"].nunique() < 2:
+    counts = clean["Churn"].value_counts()
+    if len(counts) < 2:
         raise DataValidationError(f"{name}: Churn has only one class")
+    if for_training and (counts.min() < 2 or ceil(len(clean) * test_size) < 2):
+        raise DataValidationError(f"{name}: too few samples for a stratified train/test split")
 
     return clean

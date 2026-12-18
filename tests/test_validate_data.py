@@ -3,6 +3,8 @@ import pandas as pd
 import pytest
 
 from churn.training import pipeline
+from churn.training.feature_engineering import feature_engineering
+from churn.training.preprocessing import preprocessing
 from churn.training.validate_data import DataValidationError, validate_data
 
 
@@ -103,6 +105,42 @@ def test_pipeline_stops_before_training(monkeypatch, data):
     monkeypatch.setattr(pipeline, "train_models", lambda *args: trained.append(True))
 
     with pytest.raises(DataValidationError):
-        pipeline.main(auto_promote=True)
+        pipeline.main()
 
     assert not trained
+
+
+def test_reordered_validation_columns_match_training_scaler(data):
+    train = feature_engineering(validate_data(data, "train"))
+    valid = validate_data(data.iloc[:, ::-1].drop(columns="Gender"), "valid", for_training=False)
+    features = feature_engineering(valid).drop(columns=["CustomerID", "Churn"])
+    scaler = preprocessing(train)["scaler"]
+    assert scaler.transform(features).shape == features.shape
+
+
+def test_deduplication_ignores_gender_and_id_but_keeps_the_label(data):
+    other = data.iloc[[0]].assign(CustomerID=999, Gender="Female")
+    rows = pd.concat([data, other, other.assign(CustomerID=1000, Churn=1)], ignore_index=True)
+    clean = validate_data(rows, "train")
+    assert 999 not in clean.CustomerID.values
+    assert 1000 in clean.CustomerID.values
+
+
+def test_single_minority_sample_cannot_be_split_but_is_valid_for_evaluation(data):
+    data["Churn"] = 0
+    data.loc[0, "Churn"] = 1
+    with pytest.raises(DataValidationError, match="stratified"):
+        validate_data(data, "train")
+    assert len(validate_data(data, "valid", for_training=False)) == len(data)
+
+
+def test_too_few_rows_for_test_split(data):
+    with pytest.raises(DataValidationError, match="stratified"):
+        validate_data(data.head(4), "train")
+
+
+def test_rare_class_absent_from_test_is_rejected_before_training(data):
+    data["Churn"] = 0
+    data.loc[:1, "Churn"] = 1
+    with pytest.raises(DataValidationError, match="both Churn classes"):
+        preprocessing(feature_engineering(validate_data(data, "train")))

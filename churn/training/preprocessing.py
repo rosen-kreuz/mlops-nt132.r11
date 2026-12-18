@@ -4,6 +4,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 from churn.config import(random_state, test_size)
+from churn.training.validate_data import DataValidationError
 
 def preprocessing(df_encoded):
 
@@ -20,6 +21,8 @@ def preprocessing(df_encoded):
         random_state=random_state,
         stratify=y
     )
+    if y_train.nunique() != 2 or y_test.nunique() != 2:
+        raise DataValidationError("Both train and test splits must contain both Churn classes")
 
     print(f"\nTraining set: {len(X_train)}")
     print(f"\nTesting set : {len(X_test)}")

@@ -46,9 +46,9 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Bước | File | Nội dung |
 |---|---|---|
 | Load | `load_data.py` | Đọc hai file dữ liệu |
-| Validate data | `validate_data.py` | Dừng pipeline khi thiếu cột, sai kiểu, chỉ có một lớp nhãn hoặc quá 10% dòng lỗi. Loại dòng trống, ngoài miền giá trị, trùng (không tính `CustomerID`) |
+| Validate data | `validate_data.py` | Chuẩn hóa thứ tự cột. Loại dòng thiếu giá trị, ngoài miền hoặc trùng đầu vào và nhãn (bỏ qua `CustomerID`, `Gender`). Dừng khi thiếu cột, sai kiểu số, chỉ có một lớp, quá 10% dòng lỗi hoặc không đủ mẫu để chia tập huấn luyện |
 | Feature engineering | `feature_engineering.py` | Mã hoá cột phân loại, tạo 6 feature mới |
-| Preprocessing | `preprocessing.py` | Chia train/test 80/20, chuẩn hoá `StandardScaler` |
+| Preprocessing | `preprocessing.py` | Chia train/test 80/20, kiểm tra cả hai tập đều có đủ hai lớp trước khi chuẩn hoá bằng `StandardScaler` |
 | Train | `train.py` | Logistic Regression, Random Forest, Gradient Boosting, XGBoost; chọn F1 cao nhất |
 | Validate model | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |

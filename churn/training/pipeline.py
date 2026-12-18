@@ -21,7 +21,7 @@ def main(auto_promote: bool = False):
 
     print("\nValidating data...")
     train_clean = validate_data(loaded["train_data"], "train_data")
-    valid_clean = validate_data(loaded["valid_data"], "valid_data")
+    valid_clean = validate_data(loaded["valid_data"], "valid_data", for_training=False)
     print("Validating completed.")
 
     print("\nFeature Engineering...")
