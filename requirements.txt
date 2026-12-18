@@ -12,5 +12,5 @@ pydantic
 prometheus-client
 APScheduler
 requests
-httpx
+httpx2>=2,<3
 pytest

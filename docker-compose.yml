@@ -109,6 +109,8 @@ services:
     build:
       context: .
       dockerfile: deploy/docker/Dockerfile.scheduler
+      args:
+        CHURN_GIT_COMMIT: ${CHURN_GIT_COMMIT:-}
 
     container_name: churn-scheduler
     restart: unless-stopped

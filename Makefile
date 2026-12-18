@@ -19,6 +19,10 @@ help:
 	@echo "make test       Chạy pytest với MLflow trong Docker"
 	@echo "make clean      Xoá container, volume và artifacts"
 
+# Only attribute an image to HEAD when built from a clean checkout.
+up: export CHURN_GIT_COMMIT ?= $(shell test -e .git && \
+    state=$$(git status --porcelain 2>/dev/null) && test -z "$$state" && \
+    git rev-parse --verify HEAD)
 up:
 	@test -f .env || cp .env.example .env
 	$(COMPOSE) up -d --build

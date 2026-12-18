@@ -150,7 +150,9 @@ Trước khi duyệt hoặc rollback, hệ thống nạp thử mô hình, bộ c
 
 Sau khi đổi `production`, hệ thống vẫn yêu cầu cả API và Monitor nạp lại dù ghi tag hoặc trạng thái gặp lỗi. Nếu lệnh báo lỗi, kiểm tra phiên bản ở `/health` của từng dịch vụ. Gọi `POST /admin/reload-production` trên dịch vụ chưa đồng bộ.
 
-`make traffic` và `make test` cần `pip install -r requirements.txt`.
+`make traffic` và `make test` cần `pip install -r requirements.txt`. Cài lại các gói sau khi cập nhật để Starlette TestClient dùng `httpx2`.
+
+Image huấn luyện có Git và không chứa thư mục `.git`. Khi cây làm việc sạch, `make up` truyền mã commit đầy đủ vào lúc build. Mở một lượt chạy trên MLflow và kiểm tra thẻ `mlflow.source.git.commit`. Nếu dùng Docker Compose trực tiếp với mã nguồn đã xác minh, có thể đặt biến `CHURN_GIT_COMMIT` trước khi build. Nếu thiếu mã hợp lệ, pipeline vẫn chạy và không tự gán mã cho bản Docker.
 
 ## Cấu hình
 

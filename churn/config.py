@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 project_root = Path(__file__).resolve().parent.parent
@@ -23,3 +24,11 @@ tracking_uri = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{uri_path}")
 
 random_state = 42
 test_size = 0.2
+
+
+def source_tags():
+    # Docker excludes .git. Outside Docker, MLflow can discover Git itself.
+    commit = os.getenv("CHURN_GIT_COMMIT", "").strip().lower()
+    if len(commit) in (40, 64) and re.fullmatch("[0-9a-f]+", commit):
+        return {"mlflow.source.git.commit": commit}
+    return {}

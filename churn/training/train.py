@@ -10,7 +10,8 @@ from xgboost import XGBClassifier
 
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-from churn.config import random_state, tracking_uri, experiment_name
+from churn.config import random_state, tracking_uri, experiment_name, source_tags
+
 
 def train_models(preprocessed_data):
     X_train_scaled = preprocessed_data["X_train_scaled"]
@@ -38,7 +39,7 @@ def train_models(preprocessed_data):
     best_f1 = -1
 
     for name, model in models.items():
-        with mlflow.start_run(run_name=name) as run:
+        with mlflow.start_run(run_name=name, tags=source_tags()) as run:
             model.fit(X_train_scaled, y_train)
 
             y_pred = model.predict(X_test_scaled)
