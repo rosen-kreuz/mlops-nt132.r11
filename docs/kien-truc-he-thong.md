@@ -16,6 +16,8 @@ flowchart LR
     A[API] --> M[Monitor] --> P[Prometheus] --> G[Grafana]
     A --> P
   end
+  R -. chờ duyệt .-> O
+  O -- duyệt --> R
   R -- mô hình production --> A
   U((Client)) --> A
   P -. cảnh báo drift .-> O((Vận hành))
@@ -25,7 +27,7 @@ Vòng đời mô hình:
 
 1. **Huấn luyện**: scheduler chạy pipeline định kỳ (mặc định 30 ngày).
 2. **Kiểm định**: mô hình mới chỉ được chọn khi tốt hơn mô hình đang chạy.
-3. **Triển khai**: mô hình được đăng ký vào MLflow và gắn nhãn `production`, API nạp lại.
+3. **Duyệt và triển khai**: mô hình đạt kiểm định chờ ở nhãn `candidate`. Người quản trị duyệt thì mô hình nhận nhãn `production`, API nạp lại.
 4. **Phục vụ**: client gọi `/predict`, sau đó gửi kết quả thật qua `/feedback`.
 5. **Giám sát**: Monitor tính drift, Prometheus cảnh báo khi drift cao.
 6. **Rollback**: quay về phiên bản trước khi mô hình mới có vấn đề.
@@ -52,6 +54,8 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Validate | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
+| Candidate | `registry/register.py` | Gắn `candidate` sau khi lưu xong, pipeline dừng tại đây |
+| Approve | `registry/approve.py` | Người quản trị chạy `make approve`: promote, rồi nạp lại API và Monitor. `make reject` bỏ nhãn `candidate` |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
 
 Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Score`, `Tenure_Group_Num`, `High_Support_Risk`, `High_Payment_Risk`, cùng hai cột mã hoá `Subscription_Type_Num`, `Contract_Length_Num`.
@@ -60,7 +64,7 @@ Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Sco
 
 | Alias | Ý nghĩa |
 |---|---|
-| `candidate` | Vừa đăng ký, chờ promote |
+| `candidate` | Đạt kiểm định, chờ người quản trị duyệt |
 | `production` | Đang phục vụ |
 | `archived` | Bản production trước, dùng để rollback |
 
@@ -116,6 +120,7 @@ Datasource Prometheus và dashboard **Churn MLOps** được nạp tự động 
 
 | Nhóm | Panel |
 |---|---|
+| Huấn luyện và duyệt mô hình | Kết quả lần huấn luyện gần nhất, phiên bản chờ duyệt, F1 mô hình cũ và mới, lý do đạt hoặc không đạt |
 | Tổng quan | Số feature bị drift, mức rủi ro, request/giây, độ trễ p95, tỉ lệ lỗi, số mẫu có feedback |
 | Drift | Mức rủi ro theo loại drift, độ lệch theo σ, prediction drift, PSI, trọng số và mức rủi ro từng feature |
 | Hiệu năng | Accuracy, Precision, Recall, F1, ROC-AUC; tỉ lệ đoán sai so với lúc huấn luyện |
@@ -123,7 +128,7 @@ Datasource Prometheus và dashboard **Churn MLOps** được nạp tự động 
 
 ### 2.8. Scheduler · `churn/scheduler/`
 
-Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_MINUTES` (mặc định 43200 phút, tức 30 ngày). Sau mỗi lần chạy, gọi API và Monitor nạp lại mô hình.
+Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_MINUTES` (mặc định 43200 phút, tức 30 ngày). Mỗi lần chạy, pipeline ghi kết quả vào `artifacts/training_status.json` (đang chạy, chờ duyệt, giữ mô hình cũ, lỗi); Monitor đọc file này và xuất thành metric `training_*` cho Grafana.
 
 ### 2.9. Docker Compose
 

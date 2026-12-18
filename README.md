@@ -27,9 +27,10 @@ Pipeline không gắn chặt với churn. Có thể dùng cho bài toán nhị p
 
 ## Tính năng
 
-- **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần.
-- **Kiểm định trước khi triển khai**: mô hình mới chỉ thay mô hình đang chạy khi F1 trên tập kiểm định tăng ít nhất 0.005 và F1 trên 20% tách từ tập huấn luyện giảm không quá 0.02. Lần triển khai đầu, F1 phải hơn cách luôn đoán "rời bỏ" ít nhất 0.05.
-- **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `production` (đang chạy) hoặc `archived` (bản trước).
+- **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần. Kết quả mỗi lần chạy hiện trên Grafana.
+- **Kiểm định trước khi triển khai**: mô hình mới chỉ được đưa ra duyệt khi F1 trên tập kiểm định tăng ít nhất 0.005 và F1 trên 20% tách từ tập huấn luyện giảm không quá 0.02. Lần triển khai đầu, F1 phải hơn cách luôn đoán "rời bỏ" ít nhất 0.05.
+- **Người duyệt trước khi triển khai**: mô hình đạt kiểm định chỉ ở trạng thái chờ. Người quản trị xem F1 trên Grafana rồi duyệt hoặc từ chối; duyệt xong API tự nạp mô hình mới.
+- **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `candidate` (chờ duyệt), `production` (đang chạy) hoặc `archived` (bản trước).
 - **API dự đoán**: FastAPI nhận dữ liệu khách hàng, trả kết quả, và nhận lại kết quả thật để đo độ chính xác.
 - **Giám sát drift**: phát hiện 3 dấu hiệu mô hình xuống cấp (xem [Giám sát](#giám-sát)).
 - **Cảnh báo**: Prometheus báo khi drift cao hoặc dịch vụ ngừng hoạt động.
@@ -46,13 +47,15 @@ flowchart LR
     A[API] --> M[Monitor] --> P[Prometheus] --> G[Grafana]
     A --> P
   end
+  R -. chờ duyệt .-> O
+  O -- duyệt --> R
   R -- mô hình production --> A
   U((Client)) --> A
   P -. cảnh báo .-> O((Vận hành))
 ```
 
 1. **Scheduler** chạy pipeline huấn luyện: đọc dữ liệu, tạo feature, huấn luyện, so sánh với mô hình đang chạy.
-2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** và gắn nhãn `production`; mô hình cũ chuyển sang `archived`.
+2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** với nhãn `candidate` và Grafana báo chờ duyệt. Người quản trị duyệt thì mô hình nhận nhãn `production`, mô hình cũ chuyển sang `archived`.
 3. **API** nạp mô hình `production` và phục vụ dự đoán. Mỗi yêu cầu và kết quả đều được ghi log.
 4. **Monitor** đọc log, so sánh với lúc huấn luyện để tính drift, xuất thành metric.
 5. **Prometheus** thu thập metric và bật cảnh báo; **Grafana** hiển thị biểu đồ.
@@ -89,10 +92,11 @@ Yêu cầu: Docker Desktop, Python 3.12+ (cho script kiểm tra), `make` (không
 git clone https://github.com/rosen-kreuz/mlops-nt132.r11.git
 cd mlops-nt132.r11
 make up
+make approve     # khi Grafana báo CHỜ DUYỆT
 make smoke
 ```
 
-`make up` dựng 6 dịch vụ. Lần đầu, scheduler mất vài phút để huấn luyện mô hình đầu tiên. `make smoke` tự đợi mô hình rồi kiểm tra toàn bộ hệ thống.
+`make up` dựng 6 dịch vụ. Lần đầu, scheduler mất vài phút để huấn luyện mô hình đầu tiên. API trả `503` cho tới khi mô hình này được duyệt. `make smoke` tự đợi mô hình rồi kiểm tra toàn bộ hệ thống.
 
 | Dịch vụ | URL | Ghi chú |
 |---|---|---|
@@ -124,6 +128,8 @@ make smoke
 | `make smoke` | `python scripts/smoke_test.py` | Kiểm tra toàn bộ hệ thống |
 | `make logs S=scheduler` | `docker compose logs -f scheduler` | Xem log một dịch vụ |
 | `make retrain` | `docker compose exec scheduler python -m churn.scheduler.main --once` | Huấn luyện lại ngay |
+| `make approve` | `docker compose exec scheduler python -m churn.registry.approve` | Duyệt mô hình đang chờ, đưa lên production và nạp vào API |
+| `make reject` | `docker compose exec scheduler python -m churn.registry.approve --reject` | Từ chối mô hình đang chờ |
 | `make rollback` | `curl -X POST http://localhost:8000/admin/rollback_and_load` | Quay về phiên bản trước |
 | `make traffic` | `python scripts/generate_traffic.py --n 500` | Gửi dữ liệu giả lập để có drift |
 | `make test` | `MLFLOW_TRACKING_URI=http://localhost:5000 python -m pytest` | Chạy test |
@@ -147,6 +153,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 python -m churn.training.pipeline
+python -m churn.registry.approve   # báo api, monitor chưa nạp lại là bình thường vì chưa chạy
 uvicorn churn.api.main:app --port 8000
 uvicorn churn.monitoring.main:app --port 8001
 python -m pytest
@@ -159,7 +166,7 @@ churn/
 ├── api/            API dự đoán
 ├── monitoring/     Tính 3 loại drift, xuất metric
 ├── training/       Pipeline: đọc dữ liệu, tạo feature, huấn luyện, so sánh
-├── registry/       Đăng ký, promote, rollback trên MLflow
+├── registry/       Đăng ký, duyệt, promote, rollback trên MLflow
 ├── scheduler/      Huấn luyện lại định kỳ
 └── config.py       Đường dẫn, tên mô hình, địa chỉ MLflow
 deploy/

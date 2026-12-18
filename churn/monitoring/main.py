@@ -2,8 +2,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
-from churn.registry.production import load_production, current_production
+from churn.registry.production import load_production, current_production, candidate_version
 from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, overall_risk
+from churn.training.status import read_status
 
 performance_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
 artifacts, baseline = None, None
@@ -58,6 +59,34 @@ model_error_rate_z     = Gauge("model_error_rate_z", "Error rate increase in sta
 model_labeled_samples  = Gauge("model_labeled_samples", "Labeled samples used for performance drift")
 
 drift_risk_level = Gauge("drift_risk_level", "Drift risk level (-1=not enough data, 0=low, 1=medium, 2=high)", ["drift_type"])
+
+training_statuses = ["running", "waiting", "approved", "kept", "rejected", "failed"]
+training_state   = Gauge("training_state", "Latest training result (" + ", ".join(f"{i}={name}" for i, name in enumerate(training_statuses)) + ")")
+training_updated = Gauge("training_updated_timestamp_seconds", "Time of the latest training result")
+training_f1      = Gauge("training_f1", "F1 of the old and new model in the latest training", ["model", "dataset"])
+waiting_version  = Gauge("model_waiting_approval_version", "Model version waiting for approval (0=none)")
+training_info    = Gauge("training_info", "Details of the latest training", ["version", "algorithm", "reason"])
+
+def update_training_status():
+    training_info.clear()
+    training_f1.clear()
+    try:
+        waiting_version.set(int(candidate_version() or 0))
+    except Exception:
+        waiting_version.set(float("nan"))
+
+    record = read_status()
+    if record is None:
+        training_state.set(float("nan"))
+        training_updated.set(float("nan"))
+        return
+
+    training_state.set(training_statuses.index(record["status"]))
+    training_updated.set(record["updated_at"])
+    training_info.labels(record.get("version", ""), record.get("algorithm", ""), record.get("reason", "")).set(1)
+    for name, value in record.get("f1", {}).items():
+        if value is not None:
+            training_f1.labels(*name.split("_")).set(value)
 
 def calculate_data_drift():
     report = detect_data_drift(baseline, artifacts["version"])
@@ -139,6 +168,7 @@ def health():
 @app.get("/metrics")
 def metrics():
     sync_if_needed()
+    update_training_status()
 
     if artifacts is not None:
         calculate_overall_drift(

@@ -14,6 +14,7 @@ valid_data = data_dir / "valid_data.csv"
 production_logs = artifact_dir / "production_logs.csv"
 prediction_logs = artifact_dir / "prediction_logs.csv"
 feedback_logs   = artifact_dir / "feedback_logs.csv"
+training_status = artifact_dir / "training_status.json"
 
 experiment_name = "Customer Churn"
 model_name = "Churn_Prediction_Model"

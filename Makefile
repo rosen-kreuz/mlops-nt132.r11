@@ -3,7 +3,7 @@ PYTHON  ?= python
 API_URL ?= http://localhost:8000
 N       ?= 500
 
-.PHONY: help up down ps logs retrain rollback smoke traffic test clean
+.PHONY: help up down ps logs retrain approve reject rollback smoke traffic test clean
 
 help:
 	@echo "make up         Build và chạy toàn bộ hệ thống"
@@ -12,6 +12,8 @@ help:
 	@echo "make logs       Xem log (S=scheduler để xem một service)"
 	@echo "make smoke      Kiểm tra nhanh toàn bộ hệ thống"
 	@echo "make retrain    Retrain ngay, không đợi lịch"
+	@echo "make approve    Duyệt mô hình đang chờ và đưa lên production"
+	@echo "make reject     Từ chối mô hình đang chờ"
 	@echo "make rollback   Quay về phiên bản mô hình trước"
 	@echo "make traffic    Gửi N yêu cầu giả lập (mặc định N=500)"
 	@echo "make test       Chạy pytest với MLflow trong Docker"
@@ -32,6 +34,12 @@ logs:
 
 retrain:
 	$(COMPOSE) exec scheduler python -m churn.scheduler.main --once
+
+approve:
+	$(COMPOSE) exec scheduler python -m churn.registry.approve
+
+reject:
+	$(COMPOSE) exec scheduler python -m churn.registry.approve --reject
 
 rollback:
 	curl -s -X POST $(API_URL)/admin/rollback_and_load
