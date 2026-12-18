@@ -7,6 +7,7 @@ from churn.training.load_data import load_data
 from churn.training.preprocessing import preprocessing
 from churn.training.save_artifacts import save_artifacts
 from churn.training.train import train_models
+from churn.training.validate_data import validate_data
 
 
 def main(auto_promote: bool = False):
@@ -18,9 +19,14 @@ def main(auto_promote: bool = False):
     loaded = load_data(train_data, valid_data)
     print(f"Dataset Shape: {loaded["train_data"].shape}")
 
+    print("\nValidating data...")
+    train_clean = validate_data(loaded["train_data"], "train_data")
+    valid_clean = validate_data(loaded["valid_data"], "valid_data")
+    print("Validating completed.")
+
     print("\nFeature Engineering...")
-    train_encoded = feature_engineering(loaded["train_data"])
-    valid_encoded  = feature_engineering(loaded["valid_data"])
+    train_encoded = feature_engineering(train_clean)
+    valid_encoded  = feature_engineering(valid_clean)
     print(f"Total Features: {len(train_encoded.columns)}")
 
     print("\nPreprocessing...")

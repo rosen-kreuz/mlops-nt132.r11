@@ -46,10 +46,11 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Bước | File | Nội dung |
 |---|---|---|
 | Load | `load_data.py` | Đọc hai file dữ liệu |
+| Validate data | `validate_data.py` | Dừng pipeline khi thiếu cột, sai kiểu, chỉ có một lớp nhãn hoặc quá 10% dòng lỗi. Loại dòng trống, ngoài miền giá trị, trùng (không tính `CustomerID`) |
 | Feature engineering | `feature_engineering.py` | Mã hoá cột phân loại, tạo 6 feature mới |
 | Preprocessing | `preprocessing.py` | Chia train/test 80/20, chuẩn hoá `StandardScaler` |
 | Train | `train.py` | Logistic Regression, Random Forest, Gradient Boosting, XGBoost; chọn F1 cao nhất |
-| Validate | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
+| Validate model | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
@@ -136,6 +137,5 @@ Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_M
 
 ## 3. Chưa làm
 
-- Kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Retrain tự động khi có cảnh báo drift.
 - Huấn luyện lại trên log và feedback thực tế.

@@ -23,11 +23,12 @@ Hệ thống MLOps dự đoán khách hàng có rời bỏ dịch vụ (churn) h
 
 Trong thực tế, hành vi khách hàng thay đổi theo thời gian nên mô hình kém dần. Vì vậy cần huấn luyện lại, kiểm định và giám sát liên tục.
 
-Pipeline không gắn chặt với churn. Có thể dùng cho bài toán nhị phân khác (gian lận giao dịch, thư rác, vỡ nợ…) bằng cách thay dữ liệu trong `data/`, phần tạo feature trong `churn/training/feature_engineering.py`, tên cột nhãn và cột ID trong `preprocessing.py`, `compare_models.py`, và schema đầu vào trong `churn/api/main.py`.
+Pipeline không gắn chặt với churn. Có thể dùng cho bài toán nhị phân khác (gian lận giao dịch, thư rác, vỡ nợ…) bằng cách thay dữ liệu trong `data/`, phần tạo feature trong `churn/training/feature_engineering.py`, quy tắc dữ liệu trong `validate_data.py`, tên cột nhãn và cột ID trong `preprocessing.py`, `compare_models.py`, và schema đầu vào trong `churn/api/main.py`.
 
 ## Tính năng
 
 - **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần.
+- **Kiểm tra dữ liệu trước khi huấn luyện**: thiếu cột, sai kiểu hoặc quá 10% dòng lỗi thì dừng pipeline, mô hình đang chạy giữ nguyên; dòng trống, ngoài miền giá trị hoặc trùng thì bị loại.
 - **Kiểm định trước khi triển khai**: mô hình mới chỉ thay mô hình đang chạy khi F1 trên tập kiểm định tăng ít nhất 0.005 và F1 trên 20% tách từ tập huấn luyện giảm không quá 0.02. Lần triển khai đầu, F1 phải hơn cách luôn đoán "rời bỏ" ít nhất 0.05.
 - **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `production` (đang chạy) hoặc `archived` (bản trước).
 - **API dự đoán**: FastAPI nhận dữ liệu khách hàng, trả kết quả, và nhận lại kết quả thật để đo độ chính xác.
@@ -51,7 +52,7 @@ flowchart LR
   P -. cảnh báo .-> O((Vận hành))
 ```
 
-1. **Scheduler** chạy pipeline huấn luyện: đọc dữ liệu, tạo feature, huấn luyện, so sánh với mô hình đang chạy.
+1. **Scheduler** chạy pipeline huấn luyện: đọc và kiểm tra dữ liệu, tạo feature, huấn luyện, so sánh với mô hình đang chạy.
 2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** và gắn nhãn `production`; mô hình cũ chuyển sang `archived`.
 3. **API** nạp mô hình `production` và phục vụ dự đoán. Mỗi yêu cầu và kết quả đều được ghi log.
 4. **Monitor** đọc log, so sánh với lúc huấn luyện để tính drift, xuất thành metric.
@@ -158,7 +159,7 @@ python -m pytest
 churn/
 ├── api/            API dự đoán
 ├── monitoring/     Tính 3 loại drift, xuất metric
-├── training/       Pipeline: đọc dữ liệu, tạo feature, huấn luyện, so sánh
+├── training/       Pipeline: đọc và kiểm tra dữ liệu, tạo feature, huấn luyện, so sánh
 ├── registry/       Đăng ký, promote, rollback trên MLflow
 ├── scheduler/      Huấn luyện lại định kỳ
 └── config.py       Đường dẫn, tên mô hình, địa chỉ MLflow
@@ -176,7 +177,6 @@ Khi chạy, hệ thống tạo `artifacts/` chứa mô hình theo phiên bản (
 
 ## Hạn chế
 
-- Chưa kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Cảnh báo drift chưa tự kích hoạt huấn luyện lại.
 - Huấn luyện lại vẫn dùng dữ liệu cố định trong `data/`, chưa dùng log và phản hồi thực tế.
 
