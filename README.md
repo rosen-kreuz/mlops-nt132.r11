@@ -124,6 +124,8 @@ make smoke
 }
 ```
 
+API nhận tuổi từ 0 đến 120. Các trường số phải hữu hạn và không âm. Dữ liệu ngoài miền trả HTTP 422. Chỉ các dự đoán thành công mới được ghi vào log drift.
+
 **Phản hồi**: khi biết kết quả thật, gửi `POST /feedback` với `{"prediction_id": "...", "actual": 1}` để Monitor tính performance drift.
 
 **Lệnh vận hành**:
@@ -143,6 +145,8 @@ make smoke
 | `make clean` | `docker compose down -v` và xoá `artifacts/` | Xoá toàn bộ dữ liệu |
 
 Thay `N` bằng số phiên bản đã kiểm tra trên Grafana. Nếu đang huấn luyện, có người khác đang duyệt hoặc phiên bản đã đổi, hãy xem lại kết quả trước khi chạy lại lệnh. Chỉ duyệt khi phiên bản và F1 cùng thuộc lần huấn luyện đang chờ.
+
+Trước khi duyệt hoặc rollback, hệ thống nạp thử mô hình, bộ chuẩn hóa, metadata và hai tệp baseline. Nếu tệp bị thiếu hoặc không đọc được, các nhãn MLflow được giữ nguyên.
 
 Sau khi đổi `production`, hệ thống vẫn yêu cầu cả API và Monitor nạp lại dù ghi tag hoặc trạng thái gặp lỗi. Nếu lệnh báo lỗi, kiểm tra phiên bản ở `/health` của từng dịch vụ. Gọi `POST /admin/reload-production` trên dịch vụ chưa đồng bộ.
 

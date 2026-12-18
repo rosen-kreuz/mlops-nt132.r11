@@ -8,7 +8,7 @@ from filelock import Timeout
 from mlflow.tracking import MlflowClient
 
 from churn.config import model_name, tracking_uri
-from churn.registry.production import candidate_version
+from churn.registry.production import candidate_version, ensure_loadable
 from churn.registry.promote import promote_model
 from churn.training.status import decision_lock, read_status, update_status
 
@@ -66,6 +66,11 @@ def _decide_locked(version, reject):
         record = read_status() or {}
         if record.get("status") != "waiting" or record.get("version") != version:
             print(f"No matching validation result for version {version}. No changes made.")
+            return 1
+        try:
+            ensure_loadable(version)
+        except RuntimeError as exc:
+            print(f"{exc}. No changes made.")
             return 1
         promote_model(version)
         decision = "approved"

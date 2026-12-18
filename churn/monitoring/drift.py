@@ -2,7 +2,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from scipy.stats import chi2
+from scipy.stats import binomtest, chi2
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
 from churn.config import (production_logs, prediction_logs, feedback_logs)
@@ -53,21 +53,26 @@ def chi_square_p_value(expected, actual, samples):
         return 0.0
     expected = expected[known]
     actual_counts = actual_counts[known]
-    expected_counts = expected / expected.sum() * actual_counts.sum()
+    n = samples - unseen
+    if not n:
+        return 1.0
+    probs = expected / expected.sum()
+    rare = probs * n < min_expected_count
+    # Pooling a rare bin with a common one can hide a complete shift.
+    # Test each rare count against its exact binomial marginal instead.
+    p_values = [
+        binomtest(int(round(count)), n, float(prob)).pvalue
+        for count, prob in zip(actual_counts[rare], probs[rare])
+    ]
+    common = actual_counts[~rare]
+    if len(common) >= 2 and common.sum() > 0:
+        reference = probs[~rare]
+        counts = reference / reference.sum() * common.sum()
+        statistic = ((common - counts) ** 2 / counts).sum()
+        p_values.append(float(chi2.sf(statistic, len(common) - 1)))
 
-    # The test is unreliable on rare bins, so merge them first
-    order = np.argsort(expected_counts)
-    expected_counts, actual_counts = expected_counts[order], actual_counts[order]
-    rare = int((expected_counts < min_expected_count).sum())
-    if rare:
-        enough = int(np.searchsorted(np.cumsum(expected_counts), min_expected_count)) + 1
-        merged = min(max(rare, enough), len(expected_counts))
-        expected_counts = np.append(expected_counts[:merged].sum(), expected_counts[merged:])
-        actual_counts = np.append(actual_counts[:merged].sum(), actual_counts[merged:])
-    if len(expected_counts) < 2: return 1.0
-
-    statistic = ((actual_counts - expected_counts) ** 2 / expected_counts).sum()
-    return float(chi2.sf(statistic, len(expected_counts) - 1))
+    # Correct within this feature before the existing across-feature correction.
+    return min(1.0, len(p_values) * min(p_values)) if p_values else 1.0
 
 def actual_distribution(column, psi_spec):
     if psi_spec["type"] == "numeric":

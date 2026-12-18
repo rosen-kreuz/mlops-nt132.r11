@@ -73,6 +73,8 @@ Mỗi phiên bản có thư mục `artifacts/versions/vN/` gồm: mô hình, sca
 
 Các lệnh huấn luyện, duyệt và từ chối dùng chung khóa `artifacts/training_status.lock`. Người quản trị lấy N từ Grafana. Lệnh duyệt kiểm tra N với cả nhãn `candidate` trong MLflow và kết quả `waiting` trong `training_status.json`. Khi đổi `production` thành công, lỗi ghi tag hoặc tệp trạng thái được báo riêng. Hệ thống vẫn yêu cầu cả hai dịch vụ nạp lại và kiểm tra phiên bản trả về.
 
+Trước khi đổi nhãn, thao tác duyệt hoặc rollback nạp thử các tệp của phiên bản đích bằng cùng hàm mà API và Monitor sử dụng. Hàm này kiểm tra số phiên bản, thứ tự đặc trưng của scaler, số đầu vào của mô hình và sự hiện diện của baseline. Nếu tệp thiếu, không đọc được hoặc không khớp, hệ thống giữ nguyên các nhãn.
+
 ### 2.4. API · `churn/api/` · cổng 8000
 
 | Endpoint | Chức năng |
@@ -82,9 +84,9 @@ Các lệnh huấn luyện, duyệt và từ chối dùng chung khóa `artifacts
 | `GET /health` | Phiên bản đang chạy, `503` khi chưa có mô hình |
 | `GET /metrics` | Số request, lỗi, độ trễ |
 | `POST /admin/reload-production` | Nạp lại mô hình `production` |
-| `POST /admin/rollback_and_load` | Rollback và nạp lại; `409` khi không có bản cũ, `503` khi không kết nối được MLflow |
+| `POST /admin/rollback_and_load` | Rollback và nạp lại. Trả `409` nếu bản cũ không có hoặc không nạp được, `503` khi mất kết nối MLflow |
 
-Mỗi request được ghi vào `artifacts/` (`production_logs.csv`, `prediction_logs.csv`, `feedback_logs.csv`) để Monitor đọc.
+Các đầu vào số phải hữu hạn, không âm và tuổi tối đa là 120. API trả 422 khi vi phạm các điều kiện đó. Sau khi dự đoán thành công, API ghi đầu vào và kết quả theo cùng phiên bản vào `production_logs.csv` và `prediction_logs.csv`. Phản hồi hợp lệ được ghi vào `feedback_logs.csv`.
 
 ### 2.5. Monitor · `churn/monitoring/` · cổng 8001
 
@@ -92,7 +94,7 @@ Tính trên 500 log gần nhất của phiên bản đang chạy, chưa đủ 50
 
 | Drift | Đo gì | Cách tính | Ngưỡng trung bình / cao |
 |---|---|---|---|
-| Data | Dữ liệu đầu vào thay đổi | Kiểm định Chi-square từng feature, lấy feature lệch nhất | p < 0.05/K / p < 0.0027/K, K là số feature |
+| Data | Dữ liệu đầu vào thay đổi | Chi-square cho các nhóm đủ mẫu, kiểm định nhị thức chính xác cho nhóm hiếm | p < 0.05/K / p < 0.0027/K, K là số feature |
 | Prediction | Kết quả dự đoán thay đổi | Độ lệch tỉ lệ dự đoán rời bỏ; PSI xác suất | 2σ / 3σ; 0.10 / 0.25 |
 | Performance | Độ chính xác giảm | Tỉ lệ đoán sai từ feedback so với lúc huấn luyện | tăng 2σ / 3σ |
 
@@ -104,6 +106,8 @@ Cách tính ngưỡng:
 - **Mức tổng hợp** (`overall`) lấy mức cao nhất trong các loại: một loại báo drift là đủ [5].
 
 Khi một nhóm chưa xuất hiện trong dữ liệu huấn luyện, xác suất kỳ vọng của nhóm đó bằng 0. Hệ thống bỏ qua tối đa 4 mẫu lẻ thuộc các nhóm mới rồi chuẩn hóa lại số lượng kỳ vọng trên phần còn lại. Từ 5 mẫu mới trong 500 lượt, hệ thống báo rủi ro cao với p-value bằng 0. Đây là quy tắc vận hành của dự án để tránh gộp nhóm mới vào nhóm cũ và bỏ sót thay đổi.
+
+Nhóm hiếm có số mẫu kỳ vọng lớn hơn 0 nhưng dưới 5. Monitor kiểm định nhị thức hai phía cho từng nhóm hiếm, rồi kiểm định Chi-square trên phần còn lại khi còn ít nhất hai nhóm và có quan sát. Khi có nhiều phép thử trong một đặc trưng, Monitor nhân p-value nhỏ nhất với số phép thử và chặn ở 1, sau đó áp dụng ngưỡng Bonferroni cho K đặc trưng. Cách này phát hiện cả trường hợp một nhóm tăng từ 1 lên 475 trong 500 mẫu.
 
 Khi đủ 500 phản hồi nhưng tất cả cùng một nhãn, Monitor vẫn tính tỉ lệ đoán sai và rủi ro hiệu năng. ROC-AUC và mức giảm ROC-AUC được xuất dưới dạng `NaN`.
 

@@ -64,6 +64,7 @@ class FakeRegistry:
 
 
 def use_registry(monkeypatch, registry):
+    monkeypatch.setattr(production, "load_version", lambda version: {"version": version})
     monkeypatch.setattr(production, "MlflowClient", registry.client())
     monkeypatch.setattr(promote, "MlflowClient", registry.client())
 
@@ -144,6 +145,21 @@ def test_rollback_moves_aliases(monkeypatch):
 
     assert production.rollback() == ("1", None)
     assert registry.aliases == {"production": "1", "archived": "2"}
+
+
+def test_rollback_preserves_aliases_if_archived_scaler_is_missing(monkeypatch):
+    aliases = {"production": "2", "archived": "1"}
+    registry = FakeRegistry(aliases)
+    use_registry(monkeypatch, registry)
+
+    def missing(version):
+        assert version == "1"
+        raise FileNotFoundError("scaler.pkl")
+
+    monkeypatch.setattr(production, "load_version", missing)
+    with pytest.raises(RuntimeError, match="scaler.pkl"):
+        production.rollback()
+    assert registry.aliases == aliases
 
 
 def test_rollback_failure_keeps_aliases(monkeypatch):

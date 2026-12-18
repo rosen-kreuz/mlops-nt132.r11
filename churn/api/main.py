@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from mlflow.exceptions import MlflowException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi.responses import Response
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from churn.registry.production import rollback, load_production
@@ -10,7 +10,7 @@ from churn.training.feature_engineering import feature_engineering
 import time
 import uuid
 import pandas as pd
-from typing import Literal
+from typing import Annotated, Literal
 
 def log(df: pd.DataFrame, path):
     if path.exists():
@@ -40,16 +40,18 @@ feedback_errors   = Counter("feedback_errors_total", "Total failed feedback requ
 
 app = FastAPI(title= "Customer Churn Prediction API", version=str(artifacts["version"]) if artifacts is not None else "none")
 
+NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
 class Customer(BaseModel):
-    Age: float
-    Tenure: float
-    Usage_Frequency: float
-    Support_Calls: float
-    Payment_Delay: float
+    Age: NonNegative = Field(le=120)
+    Tenure: NonNegative
+    Usage_Frequency: NonNegative
+    Support_Calls: NonNegative
+    Payment_Delay: NonNegative
     Subscription_Type: Literal["Basic", "Standard", "Premium"]
     Contract_Length: Literal["Monthly", "Quarterly", "Annual"]
-    Total_Spend: float
-    Last_Interaction: float
+    Total_Spend: NonNegative
+    Last_Interaction: NonNegative
 
 class FeedBack(BaseModel):
     prediction_id: str
@@ -68,14 +70,16 @@ def predict(customer: Customer):
 
     prediction_requests.inc()
 
-    if artifacts is None:
+    loaded = artifacts
+    if loaded is None:
         raise HTTPException(503, "Model is not loaded")
 
     try:
         data          = customer.model_dump()
-        model         = artifacts["model"]
-        scaler        = artifacts["scaler"]
-        feature_names = artifacts["feature_names"]
+        model         = loaded["model"]
+        scaler        = loaded["scaler"]
+        feature_names = loaded["feature_names"]
+        version       = str(loaded["version"])
 
         df_features = pd.DataFrame([{
             "Age": data["Age"],
@@ -90,7 +94,6 @@ def predict(customer: Customer):
         }])
 
         df_features = feature_engineering(df_features)[feature_names]
-        log(df_features.assign(version=str(artifacts["version"])), production_logs)
 
         scaled      = scaler.transform(df_features)
 
@@ -102,9 +105,11 @@ def predict(customer: Customer):
             "prediction_id": prediction_id,
             "prediction"   : prediction,
             "probability"  : probability,
-            "version"      : str(artifacts["version"])
+            "version"      : version
         }])
 
+        # Persist drift samples only after inference succeeded.
+        log(df_features.assign(version=version), production_logs)
         log(df_results, prediction_logs)
 
         prediction_latency.observe(

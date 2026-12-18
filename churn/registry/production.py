@@ -37,6 +37,14 @@ def candidate_version():
     return None if candidate == aliases.get("production") else candidate
 
 
+def ensure_loadable(version):
+    # Use the same loader as both services before touching either alias.
+    try:
+        load_version(version)
+    except Exception as exc:
+        raise RuntimeError(f"Cannot load artifacts for version {version}: {exc}") from exc
+
+
 def rollback():
     aliases = registered_aliases()
     previous_ver = aliases.get("archived")
@@ -46,6 +54,7 @@ def rollback():
     if previous_ver == current_ver:
         raise RuntimeError(f"Production and archived both point to version {current_ver}, no earlier version to roll back to")
 
+    ensure_loadable(previous_ver)
     client = MlflowClient()
     client.set_registered_model_alias(model_name, "production", previous_ver)
 
@@ -60,7 +69,10 @@ def rollback():
 
 
 def load_production():
-    version = current_production().version
+    return load_version(current_production().version)
+
+
+def load_version(version):
     version_dir = artifact_dir / "versions" / f"v{version}"
 
     model = joblib.load(version_dir / "churn_model.pkl")
@@ -75,12 +87,20 @@ def load_production():
     with open(version_dir / "metadata.json", "r") as f:
         metadata = json.load(f)
 
+    features = metadata["feature_names"]
+    if str(metadata["version"]) != str(version):
+        raise ValueError("Metadata version does not match registry version")
+    if not features or list(scaler.feature_names_in_) != features or model.n_features_in_ != len(features):
+        raise ValueError("Model and scaler do not match feature metadata")
+    if set(baseline) != set(features) or "psi" not in prediction_baseline:
+        raise ValueError("Incomplete monitoring baselines")
+
     return {
         "version_dir": version_dir,
         "version": version,
         "model": model,
         "scaler": scaler,
-        "feature_names": metadata["feature_names"],
+        "feature_names": features,
         "baseline": baseline,
         "prediction_baseline": prediction_baseline,
         "metadata": metadata,

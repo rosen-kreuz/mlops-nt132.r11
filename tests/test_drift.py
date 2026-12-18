@@ -136,6 +136,27 @@ def test_false_alarms_are_rare():
     assert np.mean(p_values < 0.0027) < 0.01
 
 
+@pytest.mark.parametrize("amount,risk", [(1, 0), (475, 2), (500, 2)])
+def test_rare_bin_is_not_hidden_inside_majority(amount, risk):
+    p = drift.chi_square_p_value([0.002, 0.998, 0], [amount / 500, 1 - amount / 500, 0], 500)
+    assert drift.classify_p_value(p, 15) == risk
+
+
+def test_rare_and_common_bins_are_both_checked():
+    expected = [0.002, 0.002, 0.498, 0.498]
+    assert drift.chi_square_p_value(expected, expected, 500) == pytest.approx(1)
+    for observed in ([0.002, 0.002, 0.1, 0.896], [0.2, 0.0, 0.4, 0.4]):
+        assert drift.classify_p_value(drift.chi_square_p_value(expected, observed, 500), 15) == 2
+
+
+def test_multiple_rare_bins_use_within_feature_correction():
+    from scipy.stats import binomtest
+
+    # Two rare groups plus one conditional test of the common groups.
+    p = drift.chi_square_p_value([0.002, 0.002, 0.498, 0.498], [0.010, 0.002, 0.494, 0.494], 500)
+    assert p == pytest.approx(3 * binomtest(5, 500, 0.002).pvalue)
+
+
 def test_overall_is_the_highest_risk():
     missing = {"status": "insufficient_data"}
     prediction = {"status": "ok", "psi_risk": 0, "shift_risk": 1}

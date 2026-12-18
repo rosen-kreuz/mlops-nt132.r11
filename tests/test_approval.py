@@ -42,6 +42,7 @@ def use(monkeypatch):
     def setup(aliases, reload_error=None):
         registry = FakeRegistry(aliases)
         registry.reloaded = []
+        monkeypatch.setattr(production, "load_version", lambda version: {"version": version})
         for module in (production, promote, approve):
             monkeypatch.setattr(module, "MlflowClient", registry)
 
@@ -149,6 +150,21 @@ def test_reload_failure_is_reported(use):
 
     assert approve.decide("1") == 1
     assert registry.aliases == {"production": "1"}
+
+
+def test_missing_model_preserves_all_aliases_and_pending_review(use, monkeypatch):
+    aliases = {"production": "2", "candidate": "3", "archived": "1"}
+    registry = use(aliases)
+    status.write_status("waiting", version="3")
+
+    def missing(version):
+        assert version == "3"
+        raise FileNotFoundError("churn_model.pkl")
+
+    monkeypatch.setattr(production, "load_version", missing)
+    assert approve.decide(3) == 1
+    assert registry.aliases == aliases and not registry.reloaded and not registry.tags
+    assert status.read_status()["status"] == "waiting"
 
 
 def test_reload_of_unexpected_version_is_reported(use):
