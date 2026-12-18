@@ -1,7 +1,9 @@
 pandas
 numpy
+scipy
 scikit-learn
 joblib
+filelock>=3.12
 xgboost
 mlflow
 fastapi
