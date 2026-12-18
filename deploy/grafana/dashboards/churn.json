@@ -31,7 +31,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Điểm drift tổng hợp",
+      "title": "Feature bị drift",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -48,7 +48,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_drift_score",
+          "expr": "data_drift_features",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -65,12 +65,8 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 0.4
-              },
-              {
                 "color": "red",
-                "value": 0.7
+                "value": 1
               }
             ]
           },
@@ -87,8 +83,7 @@
               }
             }
           ],
-          "min": 0,
-          "max": 1
+          "decimals": 0
         },
         "overrides": []
       },
@@ -104,7 +99,7 @@
         "graphMode": "none",
         "textMode": "value"
       },
-      "description": "Data 0.4, prediction 0.3, performance 0.3. Ngưỡng 0.4 / 0.7."
+      "description": "Số feature vượt mức 3σ của kiểm định Chi-square."
     },
     {
       "id": 3,
@@ -204,7 +199,8 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
-      }
+      },
+      "description": "Lấy mức cao nhất trong 3 loại drift."
     },
     {
       "id": 4,
@@ -566,7 +562,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Điểm drift tổng hợp và data drift",
+      "title": "Độ lệch so với lúc huấn luyện (σ)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -583,8 +579,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_drift_score",
-          "legendFormat": "Tổng hợp",
+          "expr": "abs(prediction_positive_rate_z)",
+          "legendFormat": "Tỉ lệ đoán rời bỏ",
           "instant": false,
           "range": true,
           "refId": "A"
@@ -594,8 +590,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_data_drift",
-          "legendFormat": "Data drift (PSI có trọng số)",
+          "expr": "model_error_rate_z",
+          "legendFormat": "Tỉ lệ đoán sai",
           "instant": false,
           "range": true,
           "refId": "B"
@@ -612,15 +608,14 @@
               },
               {
                 "color": "yellow",
-                "value": 0.4
+                "value": 2
               },
               {
                 "color": "red",
-                "value": 0.7
+                "value": 3
               }
             ]
           },
-          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -644,7 +639,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Từ 2σ là cảnh báo, từ 3σ là drift."
     },
     {
       "id": 11,
@@ -790,7 +786,8 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "description": "Độ lớn của drift: dưới 0.1 thấp, 0.1 đến 0.25 trung bình, từ 0.25 cao."
     },
     {
       "id": 13,
@@ -847,7 +844,104 @@
           "values": false
         }
       },
-      "description": "Độ quan trọng của feature trong mô hình, dùng làm trọng số cho data drift."
+      "description": "Độ quan trọng của feature trong mô hình. Dùng để cân nhắc có cần retrain hay không."
+    },
+    {
+      "id": 20,
+      "type": "state-timeline",
+      "title": "Mức rủi ro từng feature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "{__name__=~\"drift_risk_.+\", __name__!=\"drift_risk_level\"}",
+          "legendFormat": "{{__name__}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Chưa đủ dữ liệu",
+                  "color": "text",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Thấp",
+                  "color": "green",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Trung bình",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "2": {
+                  "text": "Cao",
+                  "color": "red",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa đủ dữ liệu",
+                  "color": "text",
+                  "index": 4
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "description": "Kiểm định Chi-square, ngưỡng chia cho số feature (Bonferroni)."
     },
     {
       "id": 14,
@@ -856,7 +950,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -872,7 +966,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -930,14 +1024,14 @@
     {
       "id": 16,
       "type": "timeseries",
-      "title": "F1 giảm so với lúc huấn luyện",
+      "title": "Tỉ lệ đoán sai",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -947,11 +1041,22 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "model_f1_drop",
-          "legendFormat": "F1 drop",
+          "expr": "model_error_rate",
+          "legendFormat": "Hiện tại",
           "instant": false,
           "range": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "model_error_rate_baseline",
+          "legendFormat": "Lúc huấn luyện",
+          "instant": false,
+          "range": true,
+          "refId": "B"
         }
       ],
       "fieldConfig": {
@@ -962,14 +1067,6 @@
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.03
-              },
-              {
-                "color": "red",
-                "value": 0.05
               }
             ]
           },
@@ -979,10 +1076,7 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "line"
-            }
+            "spanNulls": false
           }
         },
         "overrides": []
@@ -1006,7 +1100,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 49,
         "w": 24,
         "h": 1
       },
@@ -1022,7 +1116,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 50,
         "w": 12,
         "h": 8
       },
@@ -1109,7 +1203,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 50,
         "w": 12,
         "h": 8
       },

@@ -62,13 +62,13 @@ flowchart LR
 
 | Drift | Câu hỏi trả lời | Cách đo | Cần kết quả thật |
 |---|---|---|---|
-| Data drift | Dữ liệu đầu vào có khác lúc huấn luyện? | PSI từng feature, có trọng số theo độ quan trọng | Không |
-| Prediction drift | Kết quả dự đoán có khác lúc huấn luyện? | PSI của xác suất, độ lệch tỉ lệ dự đoán rời bỏ | Không |
-| Performance drift | Mô hình có còn đoán đúng? | F1 tính từ phản hồi `/feedback` | Có |
+| Data drift | Dữ liệu đầu vào có khác lúc huấn luyện? | Kiểm định Chi-square từng feature; PSI cho biết độ lớn | Không |
+| Prediction drift | Kết quả dự đoán có khác lúc huấn luyện? | Độ lệch tỉ lệ dự đoán rời bỏ theo σ, PSI của xác suất | Không |
+| Performance drift | Mô hình có còn đoán đúng? | Tỉ lệ đoán sai theo σ, tính từ phản hồi `/feedback` | Có |
 
-Ba loại được gộp thành **điểm drift tổng hợp** với trọng số data 0.4, prediction 0.3, performance 0.3 (cấu hình trong `churn/config.py`). Loại nào chưa đủ dữ liệu thì trọng số được chia lại cho các loại còn lại.
+Ngưỡng tự tính theo mô hình và số mẫu: từ 2σ là trung bình, từ 3σ là cao. Mức tổng hợp lấy mức cao nhất trong ba loại. Công thức và tài liệu tham khảo ở [docs/kien-truc-he-thong.md](docs/kien-truc-he-thong.md#25-monitor--churnmonitoring--cổng-8001).
 
-Mức rủi ro: `0` thấp, `1` trung bình, `2` cao, `-1` chưa đủ 100 lượt dự đoán. Cảnh báo chỉ để thông báo, việc retrain vẫn chạy theo lịch.
+Mức rủi ro: `0` thấp, `1` trung bình, `2` cao, `-1` chưa đủ 500 lượt dự đoán. Cảnh báo chỉ để thông báo, việc retrain vẫn chạy theo lịch.
 
 ## Công nghệ
 

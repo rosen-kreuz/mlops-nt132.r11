@@ -81,19 +81,22 @@ Mỗi request được ghi vào `artifacts/` (`production_logs.csv`, `prediction
 
 ### 2.5. Monitor · `churn/monitoring/` · cổng 8001
 
-Tính trên 500 log gần nhất của phiên bản đang chạy (cần tối thiểu 100).
+Tính trên 500 log gần nhất của phiên bản đang chạy, chưa đủ 500 thì chưa kết luận.
 
 | Drift | Đo gì | Cách tính | Ngưỡng trung bình / cao |
 |---|---|---|---|
-| Data | Dữ liệu đầu vào thay đổi | PSI từng feature, có trọng số | 0.10 / 0.25 |
-| Prediction | Kết quả dự đoán thay đổi | PSI xác suất, độ lệch tỉ lệ dự đoán rời bỏ | 0.10 / 0.25; 0.03 / 0.05 |
-| Performance | Độ chính xác giảm | F1 từ feedback so với lúc huấn luyện | giảm 0.03 / 0.05 |
+| Data | Dữ liệu đầu vào thay đổi | Kiểm định Chi-square từng feature, lấy feature lệch nhất | p < 0.05/K / p < 0.0027/K, K là số feature |
+| Prediction | Kết quả dự đoán thay đổi | Độ lệch tỉ lệ dự đoán rời bỏ; PSI xác suất | 2σ / 3σ; 0.10 / 0.25 |
+| Performance | Độ chính xác giảm | Tỉ lệ đoán sai từ feedback so với lúc huấn luyện | tăng 2σ / 3σ |
 
-**Điểm drift tổng hợp** (`overall_drift_score`):
+Cách tính ngưỡng:
 
-1. Đưa mỗi loại về thang 0–1 bằng cách chia cho ngưỡng cao rồi chặn ở 1. Prediction lấy giá trị lớn hơn giữa PSI và độ lệch tỉ lệ.
-2. Cộng có trọng số: data 0.4, prediction 0.3, performance 0.3. Loại chưa đủ dữ liệu bị bỏ ra, trọng số còn lại được chia lại cho tổng bằng 1.
-3. Ngưỡng 0.4 / 0.7.
+- **σ** = √(p × (1 − p) / n), với p là tỉ lệ lúc huấn luyện và n là số mẫu. Ví dụ p = 0.399, n = 500 thì σ = 0.022, mức cao là lệch từ 0.066 trở lên [1]. Hai mức 2σ và 3σ theo DDM [2]; DDM so với mức lỗi thấp nhất từng ghi nhận, ở đây so với mức lỗi lúc huấn luyện.
+- **0.05 và 0.0027** là mức ý nghĩa tương ứng với 2σ và 3σ, chia cho số feature theo Bonferroni để kiểm tra nhiều feature không làm tăng báo nhầm [3].
+- **PSI** với ngưỡng 0.10 / 0.25 theo Lewis [4]. Với data drift, PSI chỉ cho biết độ lớn, không quyết định mức rủi ro.
+- **Mức tổng hợp** (`overall`) lấy mức cao nhất trong các loại: một loại báo drift là đủ [5].
+
+Chi-square nhạy với cả feature ít quan trọng, nên cần xem thêm PSI và trọng số (`weight_*`) trước khi quyết định retrain.
 
 Mức rủi ro `drift_risk_level{drift_type}` (`data`, `prediction_psi`, `prediction_shift`, `performance`, `overall`): `-1` chưa đủ dữ liệu, `0` thấp, `1` trung bình, `2` cao.
 
@@ -105,7 +108,6 @@ Thu thập metric mỗi 5 giây. Cảnh báo chỉ để thông báo, không t�
 |---|---|
 | `DataDriftHigh`, `PredictionDriftHigh` | Rủi ro mức 2 trong 2 phút |
 | `ModelPerformanceDrop` | Rủi ro performance mức 2 trong 2 phút |
-| `OverallDriftHigh` | Điểm drift tổng hợp ≥ 0.7 trong 2 phút |
 | `ApiDown`, `MonitorDown` | Không kết nối được trong 1 phút |
 
 ### 2.7. Grafana · `deploy/grafana/` · cổng 3000
@@ -114,9 +116,9 @@ Datasource Prometheus và dashboard **Churn MLOps** được nạp tự động 
 
 | Nhóm | Panel |
 |---|---|
-| Tổng quan | Điểm drift tổng hợp, mức rủi ro, request/giây, độ trễ p95, tỉ lệ lỗi, số mẫu có feedback |
-| Drift | Mức rủi ro theo loại drift, điểm tổng hợp và data drift, prediction drift, PSI và trọng số từng feature |
-| Hiệu năng | Accuracy, Precision, Recall, F1, ROC-AUC; F1 giảm so với lúc huấn luyện |
+| Tổng quan | Số feature bị drift, mức rủi ro, request/giây, độ trễ p95, tỉ lệ lỗi, số mẫu có feedback |
+| Drift | Mức rủi ro theo loại drift, độ lệch theo σ, prediction drift, PSI, trọng số và mức rủi ro từng feature |
+| Hiệu năng | Accuracy, Precision, Recall, F1, ROC-AUC; tỉ lệ đoán sai so với lúc huấn luyện |
 | Dịch vụ | Request, lỗi, feedback; độ trễ p50 và p95 |
 
 ### 2.8. Scheduler · `churn/scheduler/`
@@ -139,3 +141,12 @@ Chạy pipeline ngay khi khởi động, sau đó lặp theo `RETRAIN_INTERVAL_M
 - Kiểm tra chất lượng dữ liệu trước khi huấn luyện.
 - Retrain tự động khi có cảnh báo drift.
 - Huấn luyện lại trên log và feedback thực tế.
+
+## 4. Tài liệu tham khảo
+
+1. NIST/SEMATECH, *e-Handbook of Statistical Methods*, mục 7.3.3. [Link](https://www.itl.nist.gov/div898/handbook/prc/section3/prc33.htm)
+2. J. Gama, P. Medas, G. Castillo, P. Rodrigues, "Learning with Drift Detection", *SBIA*, 286–295, 2004.
+3. S. Rabanser, S. Günnemann, Z. Lipton, "Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift", *NeurIPS*, 2019. [arXiv](https://arxiv.org/abs/1810.11953)
+4. E. M. Lewis, *An Introduction to Credit Scoring*, 1994, dẫn lại theo J. du Pisanie et al., 2023. [arXiv](https://arxiv.org/abs/2303.01227)
+5. J. Lu et al., "Learning under Concept Drift: A Review", *IEEE TKDE*, 31(12), 2346–2363, 2018. [arXiv](https://arxiv.org/abs/2004.05785)
+6. C. Huyen, "Data Distribution Shifts and Monitoring", Stanford CS 329S, 2022. [Link](https://huyenchip.com/2022/02/07/data-distribution-shifts-and-monitoring.html)

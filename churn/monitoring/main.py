@@ -3,7 +3,7 @@ from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
 from churn.registry.production import load_production, current_production
-from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, combine_drift
+from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, overall_risk
 
 performance_metrics = ["accuracy", "precision", "recall", "f1_score", "roc_auc"]
 artifacts, baseline = None, None
@@ -32,28 +32,30 @@ def sync_if_needed():
 
 app = FastAPI(title="Customer Churn Drift Monitor", version=str(artifacts["version"]) if artifacts is not None else "none")
 
-feature_gauges, feature_drift_risk, feature_weight = {}, {}, {}
+feature_gauges, feature_p_value, feature_drift_risk, feature_weight = {}, {}, {}, {}
 
 def ensure_feature_gauges(feature):
     if feature in feature_gauges:
         return
     name = feature.lower().replace(' ', '_')
     feature_gauges[feature] = Gauge(f"psi_{name}", f"PSI for {feature}")
+    feature_p_value[feature] = Gauge(f"p_value_{name}", f"Chi-square p-value for {feature}")
     feature_drift_risk[feature] = Gauge(f"drift_risk_{name}", f"Drift risk for {feature}")
     feature_weight[feature] = Gauge(f"weight_{name}", f"Feature weight for {feature}")
 
-overall_data_drift = Gauge("overall_data_drift", "Overall Data Drift Score")
+data_drift_features = Gauge("data_drift_features", "Number of features with high drift risk")
 
 prediction_drift_psi = Gauge("prediction_drift_psi", "PSI of predicted probability vs training pipeline")
 prediction_positive_rate = Gauge("prediction_positive_rate", "Predicted churn rate in production")
 prediction_positive_rate_shift = Gauge("prediction_positive_rate_shift", "Predicted churn rate minus baseline")
+prediction_positive_rate_z = Gauge("prediction_positive_rate_z", "Predicted churn rate shift in standard deviations")
 
 model_performance      = Gauge("model_performance", "Live metric computed from feedback labels", ["metric"])
 model_performance_drop = Gauge("model_performance_drop", "Baseline metric minus live metric", ["metric"])
-model_f1_drop          = Gauge("model_f1_drop", "Baseline F1 minus live F1")
+model_error_rate       = Gauge("model_error_rate", "Share of wrong predictions according to feedback")
+model_error_rate_baseline = Gauge("model_error_rate_baseline", "Share of wrong predictions at training time")
+model_error_rate_z     = Gauge("model_error_rate_z", "Error rate increase in standard deviations")
 model_labeled_samples  = Gauge("model_labeled_samples", "Labeled samples used for performance drift")
-
-overall_drift_score = Gauge("overall_drift_score", "Weighted drift score across data, prediction and performance")
 
 drift_risk_level = Gauge("drift_risk_level", "Drift risk level (-1=not enough data, 0=low, 1=medium, 2=high)", ["drift_type"])
 
@@ -62,18 +64,20 @@ def calculate_data_drift():
     if report["status"] != "ok":
         for feature in feature_gauges:
             feature_gauges[feature].set(float("nan"))
+            feature_p_value[feature].set(float("nan"))
             feature_drift_risk[feature].set(float("nan"))
             feature_weight[feature].set(float("nan"))
-        overall_data_drift.set(float("nan"))
+        data_drift_features.set(float("nan"))
         drift_risk_level.labels("data").set(-1)
         return report
 
-    for feature, item in report["features_psi"].items():
+    for feature, item in report["features"].items():
         ensure_feature_gauges(feature)
         feature_gauges[feature].set(item["psi"])
+        feature_p_value[feature].set(item["p_value"])
         feature_drift_risk[feature].set(item["risk"])
         feature_weight[feature].set(item["weight"])
-    overall_data_drift.set(report["overall_data_drift"])
+    data_drift_features.set(len(report["drifted_features"]))
     drift_risk_level.labels("data").set(report["risk"])
     return report
 
@@ -83,6 +87,7 @@ def calculate_prediction_drift():
         prediction_drift_psi.set(float("nan"))
         prediction_positive_rate.set(float("nan"))
         prediction_positive_rate_shift.set(float("nan"))
+        prediction_positive_rate_z.set(float("nan"))
         drift_risk_level.labels("prediction_psi").set(-1)
         drift_risk_level.labels("prediction_shift").set(-1)
         return report
@@ -90,6 +95,7 @@ def calculate_prediction_drift():
     prediction_drift_psi.set(report["psi"])
     prediction_positive_rate.set(report["positive_rate"])
     prediction_positive_rate_shift.set(report["positive_rate_shift"])
+    prediction_positive_rate_z.set(report["shift_z"])
     drift_risk_level.labels("prediction_psi").set(report["psi_risk"])
     drift_risk_level.labels("prediction_shift").set(report["shift_risk"])
     return report
@@ -100,7 +106,9 @@ def calculate_performance_drift():
         for name in performance_metrics:
             model_performance.labels(name).set(float("nan"))
             model_performance_drop.labels(name).set(float("nan"))
-        model_f1_drop.set(float("nan"))
+        model_error_rate.set(float("nan"))
+        model_error_rate_baseline.set(float("nan"))
+        model_error_rate_z.set(float("nan"))
         model_labeled_samples.set(float("nan"))
         drift_risk_level.labels(drift_type="performance").set(-1)
         return report
@@ -108,21 +116,17 @@ def calculate_performance_drift():
     for name in performance_metrics:
         model_performance.labels(name).set(report["current_metrics"].get(name))
         model_performance_drop.labels(name).set(report["metric_drops"].get(name))
-    model_f1_drop.set(report["f1_drop"])
+    model_error_rate.set(report["error_rate"])
+    model_error_rate_baseline.set(report["baseline_error_rate"])
+    model_error_rate_z.set(report["error_z"])
     model_labeled_samples.set(report["labeled_samples"])
     drift_risk_level.labels(drift_type="performance").set(report["risk"])
     return report
 
 def calculate_overall_drift(data_report, prediction_report, performance_report):
-    report = combine_drift(data_report, prediction_report, performance_report)
-    if report["status"] != "ok":
-        overall_drift_score.set(float("nan"))
-        drift_risk_level.labels(drift_type="overall").set(-1)
-        return report
-
-    overall_drift_score.set(report["score"])
-    drift_risk_level.labels(drift_type="overall").set(report["risk"])
-    return report
+    risk = overall_risk(data_report, prediction_report, performance_report)
+    drift_risk_level.labels(drift_type="overall").set(risk)
+    return risk
 
 @app.get("/health")
 def health():
