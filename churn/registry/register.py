@@ -10,5 +10,9 @@ def model_registry(uri, metrics):
 
     for key, value in metrics.items():
         MlflowClient().set_model_version_tag(model_name, registered.version, key, value)
-    MlflowClient().set_registered_model_alias(model_name, "candidate", registered.version)
     return registered.version
+
+
+def set_candidate(version):
+    mlflow.set_tracking_uri(tracking_uri)
+    MlflowClient().set_registered_model_alias(model_name, "candidate", version)

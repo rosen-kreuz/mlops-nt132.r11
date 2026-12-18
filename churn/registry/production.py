@@ -31,6 +31,12 @@ def production_version():
     return registered_aliases().get("production")
 
 
+def candidate_version():
+    aliases = registered_aliases()
+    candidate = aliases.get("candidate")
+    return None if candidate == aliases.get("production") else candidate
+
+
 def rollback():
     aliases = registered_aliases()
     previous_ver = aliases.get("archived")

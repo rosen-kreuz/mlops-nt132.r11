@@ -14,6 +14,7 @@ valid_data = data_dir / "valid_data.csv"
 production_logs = artifact_dir / "production_logs.csv"
 prediction_logs = artifact_dir / "prediction_logs.csv"
 feedback_logs   = artifact_dir / "feedback_logs.csv"
+training_status = artifact_dir / "training_status.json"
 
 experiment_name = "Customer Churn"
 model_name = "Churn_Prediction_Model"
@@ -22,5 +23,3 @@ tracking_uri = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{uri_path}")
 
 random_state = 42
 test_size = 0.2
-
-drift_weights = {"data": 0.4, "prediction": 0.3, "performance": 0.3}

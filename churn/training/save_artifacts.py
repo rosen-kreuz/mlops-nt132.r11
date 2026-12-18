@@ -107,4 +107,4 @@ def save_artifacts(model, scaler, feature_names, X_train, model_name, metrics, v
     mlflow.log_artifact(prediction_baseline_path, "Prediction Baseline", run_id)
     mlflow.log_artifact(metadata_path, "Metadata", run_id)
 
-    print("\nProduction artifacts created successfully.")
+    print("\nModel artifacts created successfully.")
