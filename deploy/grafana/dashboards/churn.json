@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "10s",
   "time": {
@@ -183,7 +183,7 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Không có",
+                  "text": "0",
                   "color": "text",
                   "index": 0
                 }
@@ -308,8 +308,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "training_info",
-          "legendFormat": "{{algorithm}} | {{reason}}",
+          "expr": "training_info{reason!=\"\"}",
+          "legendFormat": "{{algorithm}} {{reason}}",
           "instant": true,
           "range": false,
           "refId": "A"
@@ -426,7 +426,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Chọn N trong bảng chờ duyệt. Duyệt một bản thì các bản còn lại hết hạn.\n\nDuyệt bằng `make approve VERSION=N`\n\nTừ chối bằng `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
+        "content": "Chọn N trong bảng. Duyệt một bản sẽ làm các bản khác hết hạn.\n\n`make approve VERSION=N` hoặc `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
       }
     },
     {

@@ -46,6 +46,29 @@ def test_api_recovers_without_restart(monkeypatch):
     assert TestClient(api.app).get("/health").json()["version"] == "17"
 
 
+@pytest.mark.parametrize("offline", [True, False])
+def test_scrape_distinguishes_missing_model_from_offline_registry(monkeypatch, offline):
+    attempts = []
+
+    def get_version():
+        attempts.append("version")
+        if offline:
+            raise ConnectionError("MLflow unavailable")
+        return None
+
+    def get_waiting():
+        attempts.append("waiting")
+        return []
+
+    monkeypatch.setattr(monitor, "production_version", get_version)
+    monkeypatch.setattr(monitor, "waiting_versions", get_waiting)
+    monkeypatch.setattr(monitor, "artifacts", None)
+    response = TestClient(monitor.app).get("/metrics")
+    assert response.status_code == 200
+    assert attempts == (["version"] if offline else ["version", "waiting"])
+    assert "models_waiting_approval " + ("NaN" if offline else "0.0") in response.text
+
+
 def test_csv_index_follows_append_and_replacement(tmp_path):
     path = tmp_path / "ids.csv"
     path.write_text("prediction_id,version\na,1\n")

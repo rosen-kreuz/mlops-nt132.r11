@@ -3,7 +3,7 @@ from churn.admin import require_admin
 from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
-from churn.registry.production import load_production, current_production, waiting_versions
+from churn.registry.production import load_production, production_version, waiting_versions
 from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, overall_risk
 from churn.training.status import read_status
 
@@ -23,12 +23,14 @@ def reload_production_artifacts():
 reload_production_artifacts()
 
 def sync_if_needed():
+    """Report registry availability separately from a missing production alias."""
     try:
-        current = current_production().version
+        current = production_version()
     except Exception:
-        return
-    if artifacts is None or current != artifacts["version"]:
+        return False
+    if current is not None and (artifacts is None or current != artifacts["version"]):
         reload_production_artifacts()
+    return True
 
 app = FastAPI(title="Customer Churn Drift Monitor", version=str(artifacts["version"]) if artifacts is not None else "none")
 
@@ -73,9 +75,13 @@ waiting_gain     = Gauge("waiting_model_f1_gain", "Validation F1 gain over the p
 waiting_created  = Gauge("waiting_model_created_timestamp_seconds", "Registration time of each version waiting for approval", ["version", "algorithm"])
 training_info    = Gauge("training_info", "Details of the latest training", ["version", "algorithm", "reason"])
 
-def update_waiting_models():
+def update_waiting_models(registry_available=True):
     for gauge in (waiting_f1, waiting_gain, waiting_created):
         gauge.clear()
+    # A second DNS timeout in the same scrape can exceed Prometheus's 5s budget.
+    if not registry_available:
+        waiting_models.set(float("nan"))
+        return
     try:
         waiting = waiting_versions()
     except Exception as e:
@@ -196,9 +202,9 @@ def health():
 
 @app.get("/metrics")
 def metrics():
-    sync_if_needed()
+    registry_available = sync_if_needed()
     update_training_status()
-    update_waiting_models()
+    update_waiting_models(registry_available)
 
     if artifacts is not None:
         calculate_overall_drift(
