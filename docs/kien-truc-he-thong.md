@@ -75,9 +75,9 @@ Một alias chỉ trỏ tới một phiên bản, nên trạng thái duyệt đ�
 | `waiting` | Đạt kiểm định, chờ người quản trị duyệt |
 | `approved` | Đã duyệt |
 | `rejected` | Đã từ chối |
-| `expired` | Hết hạn vì một phiên bản khác được duyệt trước |
+| `expired` | Hết hạn vì duyệt bản khác hoặc rollback |
 
-Tag `compared_with` ghi phiên bản production đã dùng để kiểm định (`none` nếu là lần đầu). Phiên bản chờ chỉ có hiệu lực khi production hiện tại vẫn là phiên bản đó. Nếu production đổi do duyệt hoặc rollback, phiên bản chờ không còn trong danh sách và không duyệt được.
+Tag `compared_with` ghi phiên bản production đã dùng để kiểm định (`none` nếu là lần đầu). Phiên bản chờ chỉ có hiệu lực khi production hiện tại vẫn là phiên bản đó. Duyệt và rollback dùng cùng khóa với huấn luyện. Khi rollback, các bản chờ so với production cũ hết hạn. Trước khi khôi phục một phiên bản, hệ thống loại các bản chờ còn sót từ lần chạy trước của phiên bản đó để tránh việc chúng xuất hiện lại.
 
 F1 của các phiên bản chờ chỉ so được với nhau khi dùng cùng `valid_data.csv`. Nếu thay tệp này, cần huấn luyện lại trước khi duyệt.
 
@@ -95,8 +95,10 @@ Trước khi đổi nhãn, thao tác duyệt hoặc rollback nạp thử các t�
 | `POST /feedback` | Nhận kết quả thật cho một `prediction_id` |
 | `GET /health` | Phiên bản đang chạy, `503` khi chưa có mô hình |
 | `GET /metrics` | Số request, lỗi, độ trễ |
-| `POST /admin/reload-production` | Nạp lại mô hình `production` |
-| `POST /admin/rollback_and_load` | Rollback và nạp lại. Trả `409` nếu bản cũ không có hoặc không nạp được, `503` khi mất kết nối MLflow |
+| `POST /admin/reload-production` | Cần Bearer token. Nạp lại mô hình `production` |
+| `POST /admin/rollback_and_load` | Cần Bearer token. Trả `409` khi đang huấn luyện, đang duyệt, thiếu bản cũ hoặc không nạp được bản cũ. Trả `503` khi mất kết nối MLflow |
+
+API và Monitor dùng chung khóa tệp khi ghi và đọc CSV. Mỗi tiến trình API giữ tập mã dự đoán trong RAM, đọc lần đầu từ CSV rồi chỉ đọc phần mới khi kiểm tra feedback. Có thể dựng lại tập mã sau khi khởi động lại. Chi phí RAM tăng theo số mã và Monitor vẫn đọc toàn bộ log trước khi lấy cửa sổ 500 mẫu. Khóa chống ghi xen kẽ, chưa bảo đảm hai tệp cùng được cập nhật nếu tiến trình bị dừng đột ngột.
 
 Các đầu vào số phải hữu hạn, không âm và tuổi tối đa là 120. API trả 422 khi vi phạm các điều kiện đó. Sau khi dự đoán thành công, API ghi đầu vào và kết quả theo cùng phiên bản vào `production_logs.csv` và `prediction_logs.csv`. Phản hồi hợp lệ được ghi vào `feedback_logs.csv`.
 

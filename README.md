@@ -10,6 +10,8 @@ Hệ thống MLOps dự đoán khách hàng có rời bỏ dịch vụ (churn) h
 
 Đồ án môn NT132.R11, Nhóm 17. Phạm vi: **MLOps Level 1** theo Google (huấn luyện liên tục, chưa có CI/CD).
 
+[Kết quả kiểm thử Docker, bảng đánh giá từng công đoạn và ảnh Grafana, Prometheus](docs/kiem-thu-multi-candidate.md)
+
 ## Bài toán
 
 Đây là bài toán **phân loại nhị phân**: với mỗi mẫu đầu vào, mô hình dự đoán một trong hai nhãn và kèm xác suất.
@@ -138,7 +140,7 @@ API nhận tuổi từ 0 đến 120. Các trường số phải hữu hạn và 
 | `make retrain` | `docker compose exec scheduler python -m churn.scheduler.main --once` | Huấn luyện lại ngay |
 | `make approve VERSION=N` | `docker compose exec scheduler python -m churn.registry.approve --version N` | Duyệt phiên bản N và nạp lại API, Monitor |
 | `make reject VERSION=N` | `docker compose exec scheduler python -m churn.registry.approve --version N --reject` | Từ chối phiên bản N |
-| `make rollback` | `curl -X POST http://localhost:8000/admin/rollback_and_load` | Quay về phiên bản trước |
+| `make rollback` | `docker compose exec scheduler python -m churn.admin` | Quay về phiên bản trước, có xác thực |
 | `make traffic` | `python scripts/generate_traffic.py --n 500` | Gửi dữ liệu giả lập để có drift |
 | `make test` | `MLFLOW_TRACKING_URI=http://localhost:5000 python -m pytest` | Chạy test |
 | `make down` | `docker compose down` | Dừng hệ thống |
@@ -148,9 +150,19 @@ Thay `N` bằng số phiên bản đã kiểm tra trên Grafana. Nếu đang hu�
 
 Trước khi duyệt hoặc rollback, hệ thống nạp thử mô hình, bộ chuẩn hóa, metadata và hai tệp baseline. Nếu tệp bị thiếu hoặc không đọc được, các nhãn MLflow được giữ nguyên.
 
-Sau khi đổi `production`, hệ thống vẫn yêu cầu cả API và Monitor nạp lại dù ghi tag hoặc trạng thái gặp lỗi. Nếu lệnh báo lỗi, kiểm tra phiên bản ở `/health` của từng dịch vụ. Gọi `POST /admin/reload-production` trên dịch vụ chưa đồng bộ.
+Sau khi duyệt, hệ thống yêu cầu API và Monitor nạp lại dù ghi tag hoặc trạng thái gặp lỗi. Khi rollback, API nạp ngay và Monitor kiểm tra lại khi nhận `/health` hoặc `/metrics`. Bảng **Phiên bản đang phục vụ** cho biết số phiên bản thực sự trong bộ nhớ từng dịch vụ. Mục **Lần huấn luyện gần nhất** có thể ghi hết hạn nếu người quản trị chọn một bản cũ hơn.
+
+Các đường dẫn `/admin/*` yêu cầu Bearer token. Lệnh duyệt và rollback tự dùng khóa ngẫu nhiên tại `artifacts/.admin-token` trên volume chung. Giữ thư mục này riêng tư, kể cả khi sao lưu. MLflow chỉ công bố cổng trên loopback của máy chủ. Nếu cần nạp lại thủ công từ máy chủ, thay 8000 bằng 8001 cho Monitor.
+
+```bash
+curl --fail-with-body -X POST -H "Authorization: Bearer $(cat artifacts/.admin-token)" http://localhost:8000/admin/reload-production
+```
+
+Token dùng chung phù hợp cho môi trường thực hành. Chỉ cho máy tin cậy truy cập các cổng dịch vụ. Trước khi mở ra mạng ngoài cần có HTTPS, phân quyền người dùng và kiểm soát truy cập MLflow.
 
 `make traffic` và `make test` cần `pip install -r requirements.txt`. Cài lại các gói sau khi cập nhật để Starlette TestClient dùng `httpx2`.
+
+Mặc định, `python scripts/generate_traffic.py --n 500` sinh khách hàng và dùng một mô hình phụ để mô phỏng nhãn. Dùng `python scripts/generate_traffic.py --n 500 --source validation --out artifacts/replay.csv` để gửi dữ liệu có nhãn Churn từ CSV kiểm định. Cả hai đều ghi vào cửa sổ giám sát của phiên bản hiện tại. Chạy trên môi trường thử riêng. Kết quả từ nhãn mô phỏng không chứng minh mô hình giảm chất lượng ngoài thực tế.
 
 Image huấn luyện có Git và không chứa thư mục `.git`. Khi cây làm việc sạch, `make up` truyền mã commit đầy đủ vào lúc build. Mở một lượt chạy trên MLflow và kiểm tra thẻ `mlflow.source.git.commit`. Nếu dùng Docker Compose trực tiếp với mã nguồn đã xác minh, có thể đặt biến `CHURN_GIT_COMMIT` trước khi build. Nếu thiếu mã hợp lệ, pipeline vẫn chạy và không tự gán mã cho bản Docker.
 
@@ -201,7 +213,7 @@ Khi chạy, hệ thống tạo `artifacts/` chứa mô hình theo phiên bản (
 
 ## Hạn chế
 
-- Cảnh báo drift chưa tự kích hoạt huấn luyện lại.
+- Cảnh báo drift chỉ để theo dõi. Huấn luyện theo lịch và duyệt thủ công theo thiết kế của nhóm.
 - Huấn luyện lại vẫn dùng dữ liệu cố định trong `data/`, chưa dùng log và phản hồi thực tế.
 
 Chi tiết kiến trúc: [docs/kien-truc-he-thong.md](docs/kien-truc-he-thong.md)
