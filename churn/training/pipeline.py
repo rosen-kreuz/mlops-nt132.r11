@@ -1,5 +1,5 @@
 from churn.config import train_data, valid_data
-from churn.registry.register import model_registry, set_candidate
+from churn.registry.register import mark_waiting, model_registry
 from churn.training.compare_models import compare_models
 from churn.training.feature_engineering import feature_engineering
 from churn.training.load_data import load_data
@@ -63,7 +63,7 @@ def main():
         save_artifacts(training_results["best_model"], preprocessed_train["scaler"], preprocessed_train["feature_names"], preprocessed_train["X_train"], training_results["best_model_name"], best_metrics, model_version, training_results["best_model_run_id"], training_results["best_y_prob"])
         print("Saving completed.")
 
-        set_candidate(model_version)
+        mark_waiting(model_version, summary["algorithm"], compare_result["old_version"], summary["f1"])
         write_status("waiting", version=str(model_version), **summary)
         print(f"\nVersion {model_version} is waiting for approval.")
     else:

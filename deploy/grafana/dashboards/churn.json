@@ -99,6 +99,11 @@
                   "text": "LỖI",
                   "color": "red",
                   "index": 5
+                },
+                "6": {
+                  "text": "Hết hạn duyệt",
+                  "color": "text",
+                  "index": 6
                 }
               }
             },
@@ -129,12 +134,12 @@
         "graphMode": "none",
         "textMode": "value"
       },
-      "description": "Đang huấn luyện, chờ duyệt, đã duyệt, giữ mô hình cũ, đã từ chối hoặc lỗi."
+      "description": "Đang huấn luyện, chờ duyệt, đã duyệt, giữ mô hình cũ, đã từ chối, lỗi hoặc hết hạn vì một bản khác đã được duyệt."
     },
     {
       "id": 23,
       "type": "stat",
-      "title": "Phiên bản chờ duyệt",
+      "title": "Số bản chờ duyệt",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -151,7 +156,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "model_waiting_approval_version",
+          "expr": "models_waiting_approval",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -212,7 +217,7 @@
         "graphMode": "none",
         "textMode": "value"
       },
-      "description": "Hiển thị phiên bản candidate trên MLflow khi khớp với kết quả chờ duyệt của lần huấn luyện gần nhất."
+      "description": "Số phiên bản đã qua kiểm định so với mô hình đang chạy và chưa được duyệt."
     },
     {
       "id": 24,
@@ -421,8 +426,132 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Thay N bằng số phiên bản đã xem.\n\nDuyệt bằng `make approve VERSION=N`\n\nTừ chối bằng `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
+        "content": "Chọn N trong bảng chờ duyệt. Duyệt một bản thì các bản còn lại hết hạn.\n\nDuyệt bằng `make approve VERSION=N`\n\nTừ chối bằng `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
       }
+    },
+    {
+      "id": 28,
+      "type": "table",
+      "title": "Các bản đang chờ duyệt",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1{dataset=\"valid\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1_gain)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1{dataset=\"test\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_created_timestamp_seconds * 1000)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "D"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "version": 0,
+              "algorithm": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5
+            },
+            "renameByName": {
+              "version": "Phiên bản",
+              "algorithm": "Thuật toán",
+              "Value #A": "F1 valid",
+              "Value #B": "Hơn production",
+              "Value #C": "F1 test",
+              "Value #D": "Đăng ký lúc"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "noValue": "-",
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đăng ký lúc"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "F1 valid",
+            "desc": true
+          }
+        ]
+      },
+      "description": "F1 valid cao nhất nằm trên cùng. Bản đầu tiên chưa có production nên không có cột Hơn production."
     },
     {
       "id": 1,
@@ -431,7 +560,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 16,
         "w": 24,
         "h": 1
       },
@@ -447,7 +576,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -520,7 +649,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -621,7 +750,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -676,7 +805,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -739,7 +868,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -802,7 +931,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 11,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -866,7 +995,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 21,
         "w": 24,
         "h": 1
       },
@@ -882,7 +1011,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 22,
         "w": 24,
         "h": 6
       },
@@ -978,7 +1107,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -1061,7 +1190,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -1143,7 +1272,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -1208,7 +1337,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -1265,7 +1394,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 46,
         "w": 24,
         "h": 10
       },
@@ -1359,7 +1488,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 56,
         "w": 24,
         "h": 1
       },
@@ -1375,7 +1504,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 51,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -1440,7 +1569,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 51,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -1509,7 +1638,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 59,
+        "y": 65,
         "w": 24,
         "h": 1
       },
@@ -1525,7 +1654,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 66,
         "w": 12,
         "h": 8
       },
@@ -1612,7 +1741,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 60,
+        "y": 66,
         "w": 12,
         "h": 8
       },

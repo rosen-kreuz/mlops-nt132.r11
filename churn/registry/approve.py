@@ -8,9 +8,9 @@ from filelock import Timeout
 from mlflow.tracking import MlflowClient
 
 from churn.config import model_name, tracking_uri
-from churn.registry.production import candidate_version, ensure_loadable
+from churn.registry.production import ensure_loadable, waiting_versions
 from churn.registry.promote import promote_model
-from churn.training.status import decision_lock, read_status, update_status
+from churn.training.status import decision_lock, update_status
 
 SERVICES = {
     "api": os.getenv("API_URL", "http://api:8000"),
@@ -34,10 +34,14 @@ def reload_services(version):
     return failed
 
 
+def tag_decision(version, decision):
+    mlflow.set_tracking_uri(tracking_uri)
+    MlflowClient().set_model_version_tag(model_name, version, "approval", decision)
+
+
 def record_decision(version, decision):
     try:
-        mlflow.set_tracking_uri(tracking_uri)
-        MlflowClient().set_model_version_tag(model_name, version, "approval", decision)
+        tag_decision(version, decision)
     finally:
         update_status(version, decision)
 
@@ -52,49 +56,51 @@ def decide(version, *, reject=False):
 
 
 def _decide_locked(version, reject):
-    current = candidate_version()
-    if current is None or current != version:
-        print(f"Expected candidate {version}, found {current}. No changes made.")
+    waiting = [str(v.version) for v in waiting_versions()]
+    if version not in waiting:
+        print(f"Version {version} is not waiting for approval (waiting: {', '.join(waiting) or 'none'}). No changes made.")
         return 1
 
     if reject:
-        mlflow.set_tracking_uri(tracking_uri)
-        MlflowClient().delete_registered_model_alias(model_name, "candidate")
-        decision = "rejected"
-        print(f"Version {version} rejected, production model unchanged.")
-    else:
-        record = read_status() or {}
-        if record.get("status") != "waiting" or record.get("version") != version:
-            print(f"No matching validation result for version {version}. No changes made.")
-            return 1
         try:
-            ensure_loadable(version)
-        except RuntimeError as exc:
-            print(f"{exc}. No changes made.")
+            # The tag is what removes the version from the waiting list
+            tag_decision(version, "rejected")
+            update_status(version, "rejected")
+        except Exception as exc:
+            print(f"Recording the rejection of version {version} failed: {exc}")
             return 1
-        promote_model(version)
-        decision = "approved"
-        print(f"Version {version} is now in production.")
+        print(f"Version {version} rejected, production model unchanged.")
+        return 0
+
+    try:
+        ensure_loadable(version)
+    except RuntimeError as exc:
+        print(f"{exc}. No changes made.")
+        return 1
+    promote_model(version)
+    print(f"Version {version} is now in production.")
 
     # The alias change is committed. Metadata failures must not skip reload.
+    # The other versions were only validated against the previous production model.
     result = 0
-    try:
-        record_decision(version, decision)
-    except Exception as exc:
-        print(f"Version {version} {decision}, but recording the decision failed: {exc}")
-        result = 1
-
-    if not reject:
-        failed = reload_services(version)
-        if failed:
-            print(f"Call POST /admin/reload-production on: {', '.join(failed)}")
+    decisions = {version: "approved", **{other: "expired" for other in waiting if other != version}}
+    for decided, decision in decisions.items():
+        try:
+            record_decision(decided, decision)
+        except Exception as exc:
+            print(f"Version {decided} {decision}, but recording the decision failed: {exc}")
             result = 1
+
+    failed = reload_services(version)
+    if failed:
+        print(f"Call POST /admin/reload-production on: {', '.join(failed)}")
+        result = 1
     return result
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", type=int, required=True, help="candidate version reviewed in Grafana")
+    parser.add_argument("--version", type=int, required=True, help="waiting version reviewed in Grafana")
     parser.add_argument("--reject", action="store_true", help="reject the waiting model instead of deploying it")
     args = parser.parse_args(argv)
     return decide(args.version, reject=args.reject)

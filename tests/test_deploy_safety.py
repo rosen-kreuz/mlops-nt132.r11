@@ -38,10 +38,9 @@ class Registered:
 
 
 class FakeRegistry:
-    def __init__(self, aliases, fail_on=None, fail_delete=None):
+    def __init__(self, aliases, fail_on=None):
         self.aliases = dict(aliases)
         self.fail_on = fail_on
-        self.fail_delete = fail_delete
 
     def client(self):
         registry = self
@@ -54,11 +53,6 @@ class FakeRegistry:
                 if (alias, str(version)) == registry.fail_on:
                     raise MlflowException("API request to http://mlflow:5000 failed with exception ConnectionError")
                 registry.aliases[alias] = str(version)
-
-            def delete_registered_model_alias(self, name, alias):
-                if alias == registry.fail_delete:
-                    raise MlflowException("API request to http://mlflow:5000 failed with exception ConnectionError")
-                registry.aliases.pop(alias, None)
 
         return FakeClient
 
@@ -120,7 +114,7 @@ def test_missing_production_alias_is_first_deployment(monkeypatch, inputs):
 
 
 def test_promote_moves_aliases(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"})
+    registry = FakeRegistry({"production": "1"})
     use_registry(monkeypatch, registry)
 
     promote.promote_model("2")
@@ -129,7 +123,7 @@ def test_promote_moves_aliases(monkeypatch):
 
 
 def test_promote_failure_keeps_previous_production(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"}, fail_on=("production", "2"))
+    registry = FakeRegistry({"production": "1"}, fail_on=("production", "2"))
     use_registry(monkeypatch, registry)
 
     with pytest.raises(MlflowException):
@@ -170,15 +164,6 @@ def test_rollback_failure_keeps_aliases(monkeypatch):
         production.rollback()
 
     assert registry.aliases == {"production": "2", "archived": "1"}
-
-
-def test_promote_candidate_cleanup_failure_keeps_new_production(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"}, fail_delete="candidate")
-    use_registry(monkeypatch, registry)
-
-    promote.promote_model("2")
-
-    assert registry.aliases == {"production": "2", "archived": "1", "candidate": "2"}
 
 
 def test_rollback_archived_failure_still_rolls_back(monkeypatch):

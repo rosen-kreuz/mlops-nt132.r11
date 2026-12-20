@@ -10,6 +10,8 @@ from churn.config import artifact_dir, model_name, tracking_uri
 
 logger = logging.getLogger(__name__)
 
+NO_PRODUCTION = "none"
+
 
 def current_production():
     mlflow.set_tracking_uri(tracking_uri)
@@ -31,10 +33,16 @@ def production_version():
     return registered_aliases().get("production")
 
 
-def candidate_version():
-    aliases = registered_aliases()
-    candidate = aliases.get("candidate")
-    return None if candidate == aliases.get("production") else candidate
+def waiting_versions():
+    # Several versions can wait at once. Each one passed validation against a
+    # specific production model, so it only counts while that model is in use.
+    production = production_version() or NO_PRODUCTION
+    versions = MlflowClient().search_model_versions(f"name='{model_name}'")
+    waiting = [
+        v for v in versions
+        if v.tags.get("approval") == "waiting" and v.tags.get("compared_with") == production
+    ]
+    return sorted(waiting, key=lambda v: int(v.version), reverse=True)
 
 
 def ensure_loadable(version):

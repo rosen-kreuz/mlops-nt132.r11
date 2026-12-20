@@ -7,7 +7,11 @@ services:
     container_name: mlflow
     restart: unless-stopped
 
-    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts --serve-artifacts --allowed-hosts "mlflow:*,localhost:*,127.0.0.1:*"
+    command: mlflow server --host 0.0.0.0 --port 5000 --workers 1 --backend-store-uri sqlite:////mlflow/mlflow.db --artifacts-destination /mlflow/artifacts --serve-artifacts --allowed-hosts "mlflow:*,localhost:*,127.0.0.1:*"
+
+    environment:
+      # Background jobs (GenAI evaluation) are not used and cost memory
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
 
     ports:
       - "5000:5000"

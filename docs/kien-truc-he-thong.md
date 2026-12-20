@@ -27,7 +27,7 @@ Vòng đời mô hình:
 
 1. **Huấn luyện**: scheduler chạy pipeline định kỳ (mặc định 30 ngày).
 2. **Kiểm định**: mô hình mới chỉ được chọn khi tốt hơn mô hình đang chạy.
-3. **Duyệt và triển khai**: mô hình đạt kiểm định chờ ở nhãn `candidate`. Người quản trị duyệt thì mô hình nhận nhãn `production`, API nạp lại.
+3. **Duyệt và triển khai**: mô hình đạt kiểm định vào danh sách chờ duyệt, có thể có nhiều phiên bản cùng chờ. Người quản trị duyệt một bản thì bản đó nhận nhãn `production`, API nạp lại, các bản còn lại hết hạn.
 4. **Phục vụ**: client gọi `/predict`, sau đó gửi kết quả thật qua `/feedback`.
 5. **Giám sát**: Monitor tính drift, Prometheus cảnh báo khi drift cao.
 6. **Rollback**: quay về phiên bản trước khi mô hình mới có vấn đề.
@@ -55,8 +55,8 @@ Cột `Gender` bị loại khỏi feature vì không liên quan tới hành vi r
 | Validate model | `compare_models.py` | Retrain: F1 trên `valid_data.csv` tăng ≥ 0.005 và F1 trên tập test 20% giảm ≤ 0.02. Lần đầu (MLflow xác nhận chưa có `production`): F1 hơn mốc luôn đoán rời bỏ ≥ 0.05. Không kết nối được MLflow thì dừng deploy |
 | Register | `registry/register.py` | Đăng ký phiên bản mới vào MLflow |
 | Save | `save_artifacts.py` | Lưu mô hình và baseline vào `artifacts/versions/vN/` |
-| Candidate | `registry/register.py` | Gắn `candidate` sau khi lưu xong, pipeline dừng tại đây |
-| Approve | `registry/approve.py` | Duyệt đúng phiên bản bằng `make approve VERSION=N` để đổi production và nạp lại API, Monitor. `make reject VERSION=N` bỏ nhãn `candidate` của phiên bản N |
+| Chờ duyệt | `registry/register.py` | Gắn tag `approval=waiting` sau khi lưu xong, pipeline dừng tại đây |
+| Approve | `registry/approve.py` | Duyệt đúng phiên bản bằng `make approve VERSION=N` để đổi production và nạp lại API, Monitor. `make reject VERSION=N` loại phiên bản N khỏi danh sách chờ |
 | Promote | `registry/promote.py` | Gắn `production` cho bản mới, `archived` cho bản cũ |
 
 Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Score`, `Tenure_Group_Num`, `High_Support_Risk`, `High_Payment_Risk`, cùng hai cột mã hoá `Subscription_Type_Num`, `Contract_Length_Num`.
@@ -65,13 +65,25 @@ Feature mới: `Avg_Spend_Per_Month`, `Support_Calls_Per_Month`, `Engagement_Sco
 
 | Alias | Ý nghĩa |
 |---|---|
-| `candidate` | Đạt kiểm định, chờ người quản trị duyệt |
 | `production` | Đang phục vụ |
 | `archived` | Bản production trước, dùng để rollback |
 
+Một alias chỉ trỏ tới một phiên bản, nên trạng thái duyệt được lưu bằng tag `approval` trên từng phiên bản:
+
+| `approval` | Ý nghĩa |
+|---|---|
+| `waiting` | Đạt kiểm định, chờ người quản trị duyệt |
+| `approved` | Đã duyệt |
+| `rejected` | Đã từ chối |
+| `expired` | Hết hạn vì một phiên bản khác được duyệt trước |
+
+Tag `compared_with` ghi phiên bản production đã dùng để kiểm định (`none` nếu là lần đầu). Phiên bản chờ chỉ có hiệu lực khi production hiện tại vẫn là phiên bản đó. Nếu production đổi do duyệt hoặc rollback, phiên bản chờ không còn trong danh sách và không duyệt được.
+
+F1 của các phiên bản chờ chỉ so được với nhau khi dùng cùng `valid_data.csv`. Nếu thay tệp này, cần huấn luyện lại trước khi duyệt.
+
 Mỗi phiên bản có thư mục `artifacts/versions/vN/` gồm: mô hình, scaler, `metadata.json` (metrics, danh sách feature), `baseline.json` (phân bố feature lúc huấn luyện), `prediction_baseline.json` (phân bố xác suất dự đoán).
 
-Các lệnh huấn luyện, duyệt và từ chối dùng chung khóa `artifacts/training_status.lock`. Người quản trị lấy N từ Grafana. Lệnh duyệt kiểm tra N với cả nhãn `candidate` trong MLflow và kết quả `waiting` trong `training_status.json`. Khi đổi `production` thành công, lỗi ghi tag hoặc tệp trạng thái được báo riêng. Hệ thống vẫn yêu cầu cả hai dịch vụ nạp lại và kiểm tra phiên bản trả về.
+Các lệnh huấn luyện, duyệt và từ chối dùng chung khóa `artifacts/training_status.lock`. Người quản trị lấy N từ bảng chờ duyệt trên Grafana. Lệnh duyệt kiểm tra N có trong danh sách chờ trên MLflow hay không. Khi đổi `production` thành công, lỗi ghi tag hoặc tệp trạng thái được báo riêng. Hệ thống vẫn yêu cầu cả hai dịch vụ nạp lại và kiểm tra phiên bản trả về.
 
 Trước khi đổi nhãn, thao tác duyệt hoặc rollback nạp thử các tệp của phiên bản đích bằng cùng hàm mà API và Monitor sử dụng. Hàm này kiểm tra số phiên bản, thứ tự đặc trưng của scaler, số đầu vào của mô hình và sự hiện diện của baseline. Nếu tệp thiếu, không đọc được hoặc không khớp, hệ thống giữ nguyên các nhãn.
 

@@ -36,7 +36,7 @@ Pipeline dừng trước khi huấn luyện nếu thiếu cột bắt buộc, sa
 - **Huấn luyện tự động**: thử 4 thuật toán (Logistic Regression, Random Forest, Gradient Boosting, XGBoost), chọn mô hình có F1 cao nhất. Chạy định kỳ, mặc định 30 ngày một lần. Kết quả mỗi lần chạy hiện trên Grafana.
 - **Kiểm định trước khi triển khai**: mô hình mới chỉ được đưa ra duyệt khi F1 trên tập kiểm định tăng ít nhất 0.005 và F1 trên 20% tách từ tập huấn luyện giảm không quá 0.02. Lần triển khai đầu, F1 phải hơn cách luôn đoán "rời bỏ" ít nhất 0.05.
 - **Người duyệt trước khi triển khai**: mô hình đạt kiểm định chỉ ở trạng thái chờ. Người quản trị xem F1 trên Grafana rồi duyệt hoặc từ chối; duyệt xong API tự nạp mô hình mới.
-- **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; mỗi phiên bản mô hình được đánh dấu `candidate` (chờ duyệt), `production` (đang chạy) hoặc `archived` (bản trước).
+- **Quản lý phiên bản**: mọi lần huấn luyện được ghi vào MLflow; bản đang chạy có nhãn `production`, bản trước có nhãn `archived`. Nhiều phiên bản có thể cùng chờ duyệt (tag `approval=waiting`).
 - **API dự đoán**: FastAPI nhận dữ liệu khách hàng, trả kết quả, và nhận lại kết quả thật để đo độ chính xác.
 - **Giám sát drift**: phát hiện 3 dấu hiệu mô hình xuống cấp (xem [Giám sát](#giám-sát)).
 - **Cảnh báo**: Prometheus báo khi drift cao hoặc dịch vụ ngừng hoạt động.
@@ -61,7 +61,7 @@ flowchart LR
 ```
 
 1. **Scheduler** chạy pipeline huấn luyện: đọc dữ liệu, tạo feature, huấn luyện, so sánh với mô hình đang chạy.
-2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** với nhãn `candidate` và Grafana báo chờ duyệt. Người quản trị duyệt thì mô hình nhận nhãn `production`, mô hình cũ chuyển sang `archived`.
+2. Nếu mô hình mới tốt hơn, nó được đăng ký vào **MLflow** và vào bảng chờ duyệt trên Grafana. Người quản trị chọn một bản để duyệt thì bản đó nhận nhãn `production`, mô hình cũ chuyển sang `archived`, các bản chờ còn lại hết hạn.
 3. **API** nạp mô hình `production` và phục vụ dự đoán. Mỗi yêu cầu và kết quả đều được ghi log.
 4. **Monitor** đọc log, so sánh với lúc huấn luyện để tính drift, xuất thành metric.
 5. **Prometheus** thu thập metric và bật cảnh báo; **Grafana** hiển thị biểu đồ.
@@ -144,7 +144,7 @@ API nhận tuổi từ 0 đến 120. Các trường số phải hữu hạn và 
 | `make down` | `docker compose down` | Dừng hệ thống |
 | `make clean` | `docker compose down -v` và xoá `artifacts/` | Xoá toàn bộ dữ liệu |
 
-Thay `N` bằng số phiên bản đã kiểm tra trên Grafana. Nếu đang huấn luyện, có người khác đang duyệt hoặc phiên bản đã đổi, hãy xem lại kết quả trước khi chạy lại lệnh. Chỉ duyệt khi phiên bản và F1 cùng thuộc lần huấn luyện đang chờ.
+Thay `N` bằng số phiên bản đã kiểm tra trên Grafana. Nếu đang huấn luyện, có người khác đang duyệt hoặc phiên bản đã đổi, hãy xem lại kết quả trước khi chạy lại lệnh. Khi có nhiều bản chờ, so F1 trong bảng rồi chọn một bản. Các bản còn lại hết hạn vì mới chỉ được so với mô hình cũ.
 
 Trước khi duyệt hoặc rollback, hệ thống nạp thử mô hình, bộ chuẩn hóa, metadata và hai tệp baseline. Nếu tệp bị thiếu hoặc không đọc được, các nhãn MLflow được giữ nguyên.
 

@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
-from churn.registry.production import load_production, current_production, candidate_version
+from churn.registry.production import load_production, current_production, waiting_versions
 from churn.monitoring.drift import detect_data_drift, detect_prediction_drift, detect_performance_drift, overall_risk
 from churn.training.status import read_status
 
@@ -60,24 +60,41 @@ model_labeled_samples  = Gauge("model_labeled_samples", "Labeled samples used fo
 
 drift_risk_level = Gauge("drift_risk_level", "Drift risk level (-1=not enough data, 0=low, 1=medium, 2=high)", ["drift_type"])
 
-training_statuses = ["running", "waiting", "approved", "kept", "rejected", "failed"]
+training_statuses = ["running", "waiting", "approved", "kept", "rejected", "failed", "expired"]
 training_state   = Gauge("training_state", "Latest training result (" + ", ".join(f"{i}={name}" for i, name in enumerate(training_statuses)) + ")")
 training_updated = Gauge("training_updated_timestamp_seconds", "Time of the latest training result")
 training_f1      = Gauge("training_f1", "F1 of the old and new model in the latest training", ["model", "dataset"])
-waiting_version  = Gauge("model_waiting_approval_version", "Model version waiting for approval (0=none)")
+waiting_models   = Gauge("models_waiting_approval", "Number of model versions waiting for approval")
+waiting_f1       = Gauge("waiting_model_f1", "F1 of each version waiting for approval", ["version", "algorithm", "dataset"])
+waiting_gain     = Gauge("waiting_model_f1_gain", "Validation F1 gain over the production model", ["version", "algorithm"])
+waiting_created  = Gauge("waiting_model_created_timestamp_seconds", "Registration time of each version waiting for approval", ["version", "algorithm"])
 training_info    = Gauge("training_info", "Details of the latest training", ["version", "algorithm", "reason"])
+
+def update_waiting_models():
+    for gauge in (waiting_f1, waiting_gain, waiting_created):
+        gauge.clear()
+    try:
+        waiting = waiting_versions()
+    except Exception as e:
+        print(f"Cannot read the versions waiting for approval: {e}")
+        waiting_models.set(float("nan"))
+        return
+
+    waiting_models.set(len(waiting))
+    for item in waiting:
+        labels = (str(item.version), item.tags["algorithm"])
+        valid_f1 = float(item.tags["valid_f1"])
+        waiting_f1.labels(*labels, "valid").set(valid_f1)
+        waiting_f1.labels(*labels, "test").set(float(item.tags["test_f1"]))
+        waiting_created.labels(*labels).set(item.creation_timestamp / 1000)
+        # The first deployment has no production model to compare with
+        if "production_valid_f1" in item.tags:
+            waiting_gain.labels(*labels).set(valid_f1 - float(item.tags["production_valid_f1"]))
 
 def update_training_status():
     training_info.clear()
     training_f1.clear()
     record = read_status()
-    try:
-        candidate = candidate_version()
-        waiting = record and record.get("status") == "waiting" and record.get("version") == candidate
-        waiting_version.set(int(candidate) if candidate and waiting else 0)
-    except Exception:
-        waiting_version.set(float("nan"))
-
     if record is None:
         training_state.set(float("nan"))
         training_updated.set(float("nan"))
@@ -171,6 +188,7 @@ def health():
 def metrics():
     sync_if_needed()
     update_training_status()
+    update_waiting_models()
 
     if artifacts is not None:
         calculate_overall_drift(

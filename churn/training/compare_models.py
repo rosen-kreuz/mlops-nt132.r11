@@ -29,13 +29,14 @@ def evaluate(model, X, y):
         "ROC_AUC": roc_auc_score(y, prob)
     }
 
-def results(deploy, reason, old_metrics, new_metrics, old_test_f1=None):
+def results(deploy, reason, old_metrics, new_metrics, old_test_f1=None, old_version=None):
     return {
         "deploy": deploy,
         "reason": reason,
         "old_metrics": old_metrics,
         "new_metrics": new_metrics,
-        "old_test_f1": old_test_f1
+        "old_test_f1": old_test_f1,
+        "old_version": old_version
     }
 
 def compare_models(training_results, validation, X_test, y_test):
@@ -83,7 +84,7 @@ def compare_models(training_results, validation, X_test, y_test):
     print(f"New F1 on test split: {new_test_f1:.4f}")
 
     deploy, reason = retrain_gate(old_metrics["F1"], new_metrics["F1"], old_test_f1, new_test_f1)
-    return results(deploy, reason, old_metrics, new_metrics, old_test_f1)
+    return results(deploy, reason, old_metrics, new_metrics, old_test_f1, old_version)
 
 
 def first_deploy_gate(new_f1, baseline_f1):
