@@ -6,6 +6,7 @@ from scipy.stats import binomtest, chi2
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score)
 
 from churn.config import (production_logs, prediction_logs, feedback_logs)
+from churn.logs import log_lock
 
 psi_eps = 1e-4
 
@@ -91,8 +92,10 @@ def calculate_psi(expected, actual):
     return float(np.sum((a - e) * np.log(a / e)))
 
 def read_csv(path):
-    if not os.path.isfile(path): return None
-    return pd.read_csv(path)
+    if not os.path.isfile(path):
+        return None
+    with log_lock(path):
+        return pd.read_csv(path)
 
 def detect_data_drift(baseline, version):
     logs = read_csv(production_logs)

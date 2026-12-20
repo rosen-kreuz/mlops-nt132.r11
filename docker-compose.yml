@@ -14,7 +14,7 @@ services:
       MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
 
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
 
     volumes:
       - mlflow-data:/mlflow
@@ -35,6 +35,8 @@ services:
       - "8000:8000"
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "0"
+      MLFLOW_HTTP_REQUEST_TIMEOUT: "2"
     volumes:
       - ./artifacts:/app/artifacts
 
@@ -56,6 +58,8 @@ services:
       - "8001:8001"
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "0"
+      MLFLOW_HTTP_REQUEST_TIMEOUT: "2"
     volumes:
       - ./artifacts:/app/artifacts
 
@@ -117,6 +121,7 @@ services:
         CHURN_GIT_COMMIT: ${CHURN_GIT_COMMIT:-}
 
     container_name: churn-scheduler
+    init: true
     restart: unless-stopped
 
     depends_on:

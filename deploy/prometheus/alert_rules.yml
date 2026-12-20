@@ -44,4 +44,4 @@ groups:
           severity: critical
         annotations:
           summary: "Churn API down"
-          description: "Prometheus không scrape được churn-api (churn-api:8000)."
+          description: "Prometheus không scrape được churn-api (api:8000)."

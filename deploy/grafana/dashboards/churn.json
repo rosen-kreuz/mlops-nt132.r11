@@ -440,7 +440,7 @@
       "gridPos": {
         "x": 0,
         "y": 10,
-        "w": 24,
+        "w": 19,
         "h": 6
       },
       "targets": [
@@ -552,6 +552,45 @@
         ]
       },
       "description": "F1 valid cao nhất nằm trên cùng. Bản đầu tiên chưa có production nên không có cột Hơn production."
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Phiên bản đang phục vụ",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 19, "y": 10, "w": 5, "h": 6 },
+      "targets": [
+        {
+          "expr": "churn_api_loaded_version{job=\"fastapi\"}",
+          "legendFormat": "API",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "expr": "churn_monitor_loaded_version{job=\"drift-monitor\"}",
+          "legendFormat": "Monitor",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "Chưa nạp", "color": "text" } } }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "description": "Phiên bản thực sự đã nạp trong bộ nhớ từng dịch vụ. Hai số phải giống nhau sau khi duyệt hoặc rollback."
     },
     {
       "id": 1,

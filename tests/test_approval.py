@@ -64,7 +64,10 @@ def use(monkeypatch):
         for module in (production, promote, approve):
             monkeypatch.setattr(module, "MlflowClient", registry)
 
-        def post(url, timeout):
+        monkeypatch.setattr("churn.admin.artifact_dir", status.training_status.parent)
+
+        def post(url, timeout, headers):
+            assert headers["Authorization"].startswith("Bearer ")
             if reload_error:
                 raise reload_error
             registry.reloaded.append(url)
@@ -234,6 +237,33 @@ def test_version_validated_against_another_production_is_not_waiting(use):
     assert production.waiting_versions() == []
     assert approve.decide("3") == 1
     assert registry.aliases["production"] == "1"
+
+
+def test_second_rollback_does_not_revive_pending_reviews(use):
+    registry = use({"production": "2", "archived": "1"}, ["3", "4"])
+    status.write_status("waiting", version="4")
+    assert production.rollback() == ("1", None)
+    assert registry.approvals() == {"3": "expired", "4": "expired"}
+    assert status.read_status()["status"] == "expired"
+    # A partial failure on a previous transition must not revive v3 either.
+    registry.tags[("3", "approval")] = "waiting"
+    assert production.rollback() == ("2", None)
+    assert production.waiting_versions() == []
+    assert approve.decide("3") == 1
+
+
+def test_pending_reviews_reads_all_pages(use, monkeypatch):
+    registry = use({"production": "1"}, ["2", "3"])
+    versions = registry.search_model_versions("")
+
+    class Page(list):
+        token = "next"
+
+    def search(query, page_token=None):
+        return versions[1:] if page_token == "next" else Page(versions[:1])
+
+    monkeypatch.setattr(registry, "search_model_versions", search)
+    assert [v.version for v in production.waiting_versions()] == ["3", "2"]
 
 
 def test_failed_rejection_is_reported_and_version_keeps_waiting(use, monkeypatch, capsys):

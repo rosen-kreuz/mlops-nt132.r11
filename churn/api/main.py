@@ -1,22 +1,23 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from churn.admin import require_admin
+from churn.training.status import decision_lock
+from filelock import Timeout
 from mlflow.exceptions import MlflowException
 from pydantic import BaseModel, Field
 from fastapi.responses import Response
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import Counter, Gauge, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from churn.registry.production import rollback, load_production
 from churn.config import production_logs, prediction_logs, feedback_logs
 from churn.training.feature_engineering import feature_engineering
+from churn.logs import PredictionIndex, append, log_lock
 
 import time
+from threading import Lock
 import uuid
 import pandas as pd
 from typing import Annotated, Literal
 
-def log(df: pd.DataFrame, path):
-    if path.exists():
-        df.to_csv(path, mode="a", header=False, index=False)
-    else:
-        df.to_csv(path, index=False)
+prediction_index = PredictionIndex()
 
 artifacts = None
 
@@ -29,9 +30,28 @@ def reload_production_artifacts():
         print(f"Cannot load production model: {e}")
         return False
 
+_retry_lock = Lock()
+_retry_at = 0.0
+
+
+def ensure_loaded():
+    """Recover if the API started before MLflow. Keep serving a loaded model offline."""
+    global _retry_at
+    if artifacts is None and time.monotonic() >= _retry_at:
+        with _retry_lock:
+            if artifacts is None and time.monotonic() >= _retry_at:
+                _retry_at = time.monotonic() + 5
+                reload_production_artifacts()
+    if artifacts is None:
+        raise HTTPException(503, "Model is not loaded")
+    return artifacts
+
+
 reload_production_artifacts()
 
 prediction_requests = Counter("prediction_requests_total", "Total number of prediction requests")
+loaded_version = Gauge("churn_api_loaded_version", "Loaded production version, or zero before deployment")
+loaded_version.set_function(lambda: int(artifacts["version"]) if artifacts else 0)
 prediction_errors   = Counter("prediction_errors_total", "Total failed prediction requests")
 prediction_latency  = Histogram("prediction_latency_seconds", "Prediction latency")
 
@@ -59,10 +79,7 @@ class FeedBack(BaseModel):
 
 @app.get("/health")
 def health():
-    if artifacts is None:
-        raise HTTPException(503, "Model is not loaded")
-    return {
-        "status": "healthy", "version": artifacts["version"]}
+    return {"status": "healthy", "version": ensure_loaded()["version"]}
 
 @app.post("/predict")
 def predict(customer: Customer):
@@ -70,9 +87,7 @@ def predict(customer: Customer):
 
     prediction_requests.inc()
 
-    loaded = artifacts
-    if loaded is None:
-        raise HTTPException(503, "Model is not loaded")
+    loaded = ensure_loaded()
 
     try:
         data          = customer.model_dump()
@@ -109,8 +124,9 @@ def predict(customer: Customer):
         }])
 
         # Persist drift samples only after inference succeeded.
-        log(df_features.assign(version=version), production_logs)
-        log(df_results, prediction_logs)
+        with log_lock(prediction_logs):
+            append(df_features.assign(version=version), production_logs)
+            append(df_results, prediction_logs)
 
         prediction_latency.observe(
             time.time() - start_time
@@ -134,22 +150,24 @@ def metrics():
     )
 
 @app.post("/feedback")
-def feedback (fb : FeedBack):
-    if not prediction_logs.exists(): raise HTTPException(404, "No production logs.")
-    found = pd.read_csv(prediction_logs, usecols=["prediction_id"])["prediction_id"]
-    if fb.prediction_id not in set(found): raise HTTPException(404, "Unknown prediction id.")
-
-    df = pd.DataFrame([{
-        "prediction_id": fb.prediction_id,
-        "actual"       : fb.actual
-    }])
-
-    log(df, feedback_logs)
+def feedback(fb: FeedBack):
+    with log_lock(prediction_logs):
+        if not prediction_index.contains(prediction_logs, fb.prediction_id):
+            raise HTTPException(404, "Unknown prediction id.")
+        append(pd.DataFrame([fb.model_dump()]), feedback_logs)
     feedback_received.inc()
 
 
-@app.post("/admin/rollback_and_load")
+@app.post("/admin/rollback_and_load", dependencies=[Depends(require_admin)])
 def rollback_and_load():
+    try:
+        with decision_lock().acquire(timeout=0):
+            return _rollback_locked()
+    except Timeout:
+        raise HTTPException(409, "Training or another decision is in progress")
+
+
+def _rollback_locked():
     try:
         after_rollback_ver, warning = rollback()
     except RuntimeError as e:
@@ -167,7 +185,7 @@ def rollback_and_load():
         response["warning"] = warning
     return response
 
-@app.post("/admin/reload-production")
+@app.post("/admin/reload-production", dependencies=[Depends(require_admin)])
 def reload_production():
     if not reload_production_artifacts():
         raise HTTPException(503, "Cannot load production model")

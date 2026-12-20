@@ -7,6 +7,7 @@ from mlflow.exceptions import MlflowException
 from mlflow.tracking import MlflowClient
 
 from churn.config import artifact_dir, model_name, tracking_uri
+from churn.training.status import update_status
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +34,24 @@ def production_version():
     return registered_aliases().get("production")
 
 
+def pending_reviews(client):
+    query = f"name='{model_name}'"
+    page = client.search_model_versions(query)
+    while True:
+        yield from (v for v in page if v.tags.get("approval") == "waiting")
+        token = getattr(page, "token", None)
+        if not token:
+            return
+        page = client.search_model_versions(query, page_token=token)
+
+
 def waiting_versions():
     # Several versions can wait at once. Each one passed validation against a
     # specific production model, so it only counts while that model is in use.
     production = production_version() or NO_PRODUCTION
-    versions = MlflowClient().search_model_versions(f"name='{model_name}'")
     waiting = [
-        v for v in versions
-        if v.tags.get("approval") == "waiting" and v.tags.get("compared_with") == production
+        v for v in pending_reviews(MlflowClient())
+        if v.tags.get("compared_with") == production
     ]
     return sorted(waiting, key=lambda v: int(v.version), reverse=True)
 
@@ -64,6 +75,13 @@ def rollback():
 
     ensure_loadable(previous_ver)
     client = MlflowClient()
+    reviews = list(pending_reviews(client))
+    # An earlier partial failure may have left old tags behind. Never revive
+    # a stale review when its original production alias returns.
+    for item in reviews:
+        if item.tags.get("compared_with") == previous_ver:
+            client.set_model_version_tag(model_name, item.version, "approval", "expired")
+            update_status(item.version, "expired")
     client.set_registered_model_alias(model_name, "production", previous_ver)
 
     warning = None
@@ -73,6 +91,16 @@ def rollback():
         except MlflowException as e:
             warning = f"Alias archived was not moved to version {current_ver}: {e}"
             logger.warning("Rolled back to version %s. %s", previous_ver, warning)
+    for item in reviews:
+        if item.tags.get("compared_with") == current_ver:
+            try:
+                client.set_model_version_tag(model_name, item.version, "approval", "expired")
+                update_status(item.version, "expired")
+            except Exception as exc:
+                # Production has changed. Still reload the serving process.
+                message = f"Could not record expiration of version {item.version}: {exc}"
+                logger.warning(message)
+                warning = f"{warning}. {message}" if warning else message
     return previous_ver, warning
 
 

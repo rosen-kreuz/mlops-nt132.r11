@@ -6,6 +6,7 @@ import mlflow
 import requests
 from filelock import Timeout
 from mlflow.tracking import MlflowClient
+from churn.admin import admin_headers
 
 from churn.config import model_name, tracking_uri
 from churn.registry.production import ensure_loadable, waiting_versions
@@ -22,7 +23,7 @@ def reload_services(version):
     failed = []
     for name, url in SERVICES.items():
         try:
-            response = requests.post(f"{url}/admin/reload-production", timeout=30)
+            response = requests.post(f"{url}/admin/reload-production", headers=admin_headers(), timeout=30)
             response.raise_for_status()
             loaded = response.json()["version"]
             if str(loaded) != str(version):

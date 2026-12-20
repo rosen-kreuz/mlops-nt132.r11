@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from churn.admin import require_admin
 from fastapi.responses import Response
 
 from prometheus_client import (Gauge, generate_latest, CONTENT_TYPE_LATEST)
@@ -25,8 +26,6 @@ def sync_if_needed():
     try:
         current = current_production().version
     except Exception:
-        if artifacts is None:
-            reload_production_artifacts()
         return
     if artifacts is None or current != artifacts["version"]:
         reload_production_artifacts()
@@ -45,6 +44,8 @@ def ensure_feature_gauges(feature):
     feature_weight[feature] = Gauge(f"weight_{name}", f"Feature weight for {feature}")
 
 data_drift_features = Gauge("data_drift_features", "Number of features with high drift risk")
+loaded_version = Gauge("churn_monitor_loaded_version", "Loaded production version, or zero before deployment")
+loaded_version.set_function(lambda: int(artifacts["version"]) if artifacts else 0)
 
 prediction_drift_psi = Gauge("prediction_drift_psi", "PSI of predicted probability vs training pipeline")
 prediction_positive_rate = Gauge("prediction_positive_rate", "Predicted churn rate in production")
@@ -59,6 +60,8 @@ model_error_rate_z     = Gauge("model_error_rate_z", "Error rate increase in sta
 model_labeled_samples  = Gauge("model_labeled_samples", "Labeled samples used for performance drift")
 
 drift_risk_level = Gauge("drift_risk_level", "Drift risk level (-1=not enough data, 0=low, 1=medium, 2=high)", ["drift_type"])
+for drift_type in ("overall", "data", "prediction_psi", "prediction_shift", "performance"):
+    drift_risk_level.labels(drift_type).set(-1)
 
 training_statuses = ["running", "waiting", "approved", "kept", "rejected", "failed", "expired"]
 training_state   = Gauge("training_state", "Latest training result (" + ", ".join(f"{i}={name}" for i, name in enumerate(training_statuses)) + ")")
@@ -82,14 +85,21 @@ def update_waiting_models():
 
     waiting_models.set(len(waiting))
     for item in waiting:
-        labels = (str(item.version), item.tags["algorithm"])
-        valid_f1 = float(item.tags["valid_f1"])
+        try:
+            labels = (str(item.version), item.tags["algorithm"])
+            valid_f1 = float(item.tags["valid_f1"])
+            test_f1 = float(item.tags["test_f1"])
+            old_f1 = float(item.tags["production_valid_f1"]) if "production_valid_f1" in item.tags else None
+        except (KeyError, ValueError, TypeError) as exc:
+            print(f"Invalid review metadata for version {item.version}: {exc}")
+            waiting_models.set(float("nan"))
+            continue
         waiting_f1.labels(*labels, "valid").set(valid_f1)
-        waiting_f1.labels(*labels, "test").set(float(item.tags["test_f1"]))
+        waiting_f1.labels(*labels, "test").set(test_f1)
         waiting_created.labels(*labels).set(item.creation_timestamp / 1000)
         # The first deployment has no production model to compare with
-        if "production_valid_f1" in item.tags:
-            waiting_gain.labels(*labels).set(valid_f1 - float(item.tags["production_valid_f1"]))
+        if old_f1 is not None:
+            waiting_gain.labels(*labels).set(valid_f1 - old_f1)
 
 def update_training_status():
     training_info.clear()
@@ -199,7 +209,7 @@ def metrics():
 
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
-@app.post("/admin/reload-production")
+@app.post("/admin/reload-production", dependencies=[Depends(require_admin)])
 def reload_production():
     if not reload_production_artifacts():
         raise HTTPException(503, "Cannot load production model")

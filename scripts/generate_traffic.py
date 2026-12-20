@@ -11,8 +11,8 @@ Ràng buộc dữ liệu:
   * Mỗi khách mới được tạo từ một dòng train ngẫu nhiên cộng nhiễu nhỏ,
     nên giữ được tương quan giữa các cột.
 
-Nhãn "actual" được lấy mẫu Bernoulli theo xác suất churn của một mô hình nhỏ
-huấn luyện trên train + test.
+Mặc định, "actual" được mô phỏng từ một mô hình phụ. Dùng --source validation
+để phát lại các dòng có sẵn và nhãn Churn của CSV kiểm định thay vì sinh khách mới.
 
 Cách chạy:
   python scripts/generate_traffic.py
@@ -96,24 +96,23 @@ def generate_customers(train, existing_keys, n, rng):
     return pd.DataFrame(out)[FEATURES]
 
 
-def build_label_model(train, test):
-    """Mô hình churn để sinh nhãn 'actual' có tính thực tế."""
+def build_label_model(train):
+    """Nhãn mô phỏng, không dùng nhãn của tập kiểm định."""
     from sklearn.ensemble import HistGradientBoostingClassifier
-    full = pd.concat([train, test], ignore_index=True)
-    X = pd.get_dummies(full[FEATURES], columns=CAT_COLS)
+    X = pd.get_dummies(train[FEATURES].drop(columns="Gender"))
     model = HistGradientBoostingClassifier(max_iter=100, random_state=0)
-    model.fit(X, full["Churn"].astype(int))
+    model.fit(X, train["Churn"].astype(int))
     return model, list(X.columns)
 
 
 def sample_actual(model, columns, df, rng):
-    X = pd.get_dummies(df[FEATURES], columns=CAT_COLS).reindex(columns=columns, fill_value=0)
+    X = pd.get_dummies(df[FEATURES].drop(columns="Gender")).reindex(columns=columns, fill_value=0)
     p = model.predict_proba(X)[:, 1]
     return (rng.random(len(p)) < p).astype(int)
 
 
 def to_payload(row):
-    p = {API_NAME[c]: row[c] for c in FEATURES}
+    p = {API_NAME[c]: row[c] for c in FEATURES if c != "Gender"}
     for c in INT_COLS:
         p[API_NAME[c]] = int(p[API_NAME[c]])
     p["Total_Spend"] = float(p["Total_Spend"])
@@ -139,33 +138,23 @@ def save_csv(df, path):
     df.to_csv(path, index=False)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--train", default="data/train_data_new.csv")
-    ap.add_argument("--test", default="data/valid_data.csv")
-    ap.add_argument("--n", type=int, default=500)
-    ap.add_argument("--base-url", default="http://localhost:8000")
-    ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--delay", type=float, default=0.0, help="giây nghỉ giữa các request")
-    ap.add_argument("--timeout", type=float, default=10.0)
-    ap.add_argument("--out", default="artifacts/new_customers.csv")
-    ap.add_argument("--dry-run", action="store_true", help="chỉ sinh dữ liệu, không gọi API")
-    args = ap.parse_args()
+def prepare_customers(args):
+    if args.n <= 0:
+        raise ValueError("--n phải lớn hơn 0")
+    test = load_clean(args.test)
+    if args.source == "validation":
+        print("Phát lại dữ liệu kiểm định với nhãn Churn trong CSV.")
+        rows = test.sample(n=args.n, random_state=args.seed)
+        return rows[FEATURES].assign(actual=rows["Churn"].astype(int)).reset_index(drop=True)
 
+    print("Nhãn mô phỏng từ mô hình phụ. Không dùng để kết luận chất lượng thực tế.")
     rng = np.random.default_rng(args.seed)
-
-    print("Đang đọc dữ liệu train/test ...")
-    train, test = load_clean(args.train), load_clean(args.test)
+    train = load_clean(args.train)
     existing = keys_of(train) | keys_of(test)
-
-    print(f"Đang sinh {args.n} khách hàng mới ...")
     customers = generate_customers(train, existing, args.n, rng)
-
-    print("Đang huấn luyện mô hình sinh nhãn feedback ...")
-    model, cols = build_label_model(train, test)
+    model, cols = build_label_model(train)
     customers["actual"] = sample_actual(model, cols, customers, rng)
 
-    # Kiểm tra lại ràng buộc
     new_keys = keys_of(customers)
     assert len(new_keys) == len(customers), "Có khách mới bị trùng nhau"
     assert not (new_keys & existing), "Có khách mới trùng train/test"
@@ -174,6 +163,25 @@ def main():
     for c in CAT_COLS:
         assert customers[c].isin(train[c].unique()).all(), f"{c} ngoài tập giá trị"
     print("OK: không trùng train/test, nằm trong khoảng đã học.")
+    return customers
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", default="data/train_data_new.csv")
+    ap.add_argument("--test", default="data/valid_data.csv")
+    ap.add_argument("--n", type=int, default=500)
+    ap.add_argument("--source", choices=["synthetic", "validation"], default="synthetic")
+    ap.add_argument("--base-url", default="http://localhost:8000")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--delay", type=float, default=0.0, help="giây nghỉ giữa các request")
+    ap.add_argument("--timeout", type=float, default=10.0)
+    ap.add_argument("--out", default="artifacts/new_customers.csv")
+    ap.add_argument("--dry-run", action="store_true", help="chỉ sinh dữ liệu, không gọi API")
+    args = ap.parse_args()
+
+    customers = prepare_customers(args)
+    customers["label_source"] = args.source
 
     if args.dry_run:
         save_csv(customers, args.out)

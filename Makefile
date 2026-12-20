@@ -45,7 +45,7 @@ approve reject:
 	$(COMPOSE) exec scheduler python -m churn.registry.approve --version "$$REVIEW_VERSION" $(if $(filter reject,$@),--reject)
 
 rollback:
-	curl -s -X POST $(API_URL)/admin/rollback_and_load
+	$(COMPOSE) exec scheduler python -m churn.admin
 
 smoke:
 	$(PYTHON) scripts/smoke_test.py
