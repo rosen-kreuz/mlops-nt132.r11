@@ -1,6 +1,6 @@
 # Churn MLOps · Kiểm thử tích hợp
 
-**NT132.R11 · Nhóm 17 · 20/12/2026**
+**NT132.R11 · Nhóm 17 · Kiểm thử ngày 20/12/2026 · [Ảnh chụp lại ngày 21/12/2026](#ảnh-dashboard)**
 
 Nhánh `feat/multi-candidate`. Mã đầu vào `ba38fa5`. Bản sửa dịch vụ `e6257f0`, sau đó sửa Monitor và cấu hình Grafana ở `0cee303`.
 
@@ -15,6 +15,23 @@ Cột **Hơn production** lấy F1 kiểm định của bản chờ trừ F1 c�
 ![Sau duyệt, số bản chờ là 0 và hai dịch vụ cùng nạp v4](kiem-thu/05-approved.png)
 
 Trong ảnh trên, **Hết hạn duyệt** mô tả lần train gần nhất là v6. Ô **Phiên bản đang phục vụ** bên phải cho biết cả hai dịch vụ đang dùng v4. Lịch sử từng quyết định nằm trong [dữ liệu đối chiếu đã lược bỏ thông tin không cần thiết](kiem-thu/ket-qua.json).
+
+## Ảnh dashboard
+
+Ngày 21/12/2026, nhóm chạy lại tám tình huống trên cụm Docker riêng `nt17shots` sau khi đồng bộ đồng hồ. Bảng dưới ghi giờ chụp theo **giờ Việt Nam (ICT, UTC+7)**. Trên Grafana, ô **Cập nhật lúc** ghi thời điểm thay đổi trạng thái mô hình. Trên Prometheus, cột **Active Since** cho biết điều kiện cảnh báo đã kéo dài bao lâu.
+
+| Giờ chụp | Ảnh | Điều cần xem |
+|---|---|---|
+| 15:25:44 | [Bản đầu chờ duyệt](kiem-thu/01-waiting.png) | v1 chờ duyệt. API và Monitor chưa nạp mô hình. |
+| 15:30:31 | [Ba bản chờ duyệt](kiem-thu/04-waiting.png) | v4, v6 và v5 cùng được so với v2. |
+| 15:30:49 | [Sau khi duyệt](kiem-thu/05-approved.png) | API và Monitor cùng chạy v4. Không còn bản chờ. |
+| 15:31:54 | [500 mẫu mô phỏng](kiem-thu/06-drift-synthetic.png) | Cả ba nhóm rủi ro đều thấp. |
+| 15:32:52 | [500 mẫu kiểm định](kiem-thu/07-drift-validation.png) | Tỉ lệ dự đoán rời bỏ tăng lên 46,8%. Rủi ro về hiệu năng vẫn thấp. |
+| 15:36:34 | [500 mẫu cố ý gây lệch](kiem-thu/08-drift-forced.png) | Cả 15 đặc trưng đều lệch. |
+| 15:36:41 | [Cảnh báo drift](kiem-thu/09-alerts.png) | Cả ba quy tắc đều ở trạng thái `FIRING`. Prometheus ghi nhận các điều kiện từ 15:33:22. |
+| 15:39:32 | [Cảnh báo mất dịch vụ](kiem-thu/10-alerts-down.png) | `ApiDown` và `MonitorDown` đều ở trạng thái `FIRING`. Prometheus ghi nhận mất kết nối từ 15:37:22. |
+
+Kết quả 176/176 ca kiểm thử, `kiem-tra.txt` và `ket-qua.json` thuộc đợt ngày 20/12/2026. Lần chụp lại tập trung vào tám tình huống trong bảng.
 
 ## Phạm vi và cách chạy
 
@@ -36,7 +53,7 @@ Trong ảnh trên, **Hết hạn duyệt** mô tả lần train gần nhất là
 | API và log | 21 đầu vào sai trả 422, hai feedback sai trả 404 và 422. 6 lần gọi quản trị thiếu hoặc sai token trả 401. Với 8 luồng, 64 cặp đầu và 500 cặp gây lệch đều thành công. Trước thử mất dịch vụ, cả 3 CSV có 1.565 dòng, khớp 1.565 ID duy nhất giữa dự đoán và phản hồi. | [Số đo](kiem-thu/ket-qua.json) | Đây là kiểm tra tính đúng khi đồng thời. Chưa đo tải tối đa hoặc chạy bền. Chỉ mục ID dùng RAM tăng theo lịch sử. |
 | Lỗi dữ liệu | Tạm cất tệp train rồi đổi tên cột Age trong hai lần riêng. Cả hai dừng trước train, trạng thái failed, v4 tiếp tục phục vụ. | [Nhật ký lỗi](kiem-thu/kiem-tra.txt) | Đã phục hồi hai bản sao. Chưa thử hết dung lượng hay hỏng volume. |
 | Mất MLflow | Khi v4 có sẵn trong RAM, predict vẫn trả 200. Rollback và reload trả 503. Sau khi khởi động lại API và Monitor lúc MLflow vẫn tắt, predict trả 503. Hai dịch vụ tự nạp lại v4 khi MLflow trở lại và được gọi health. | [Đo trước và sau sửa](kiem-thu/kiem-tra.txt) | Truy vấn DNS vẫn có thể mất khoảng 4 giây, rollback gần 8 giây. Lần đầu Monitor vượt ngưỡng 5 giây. Sau khi loại truy vấn lặp, Prometheus ghi nhận up ở 4,05 giây trên máy thử. |
-| Drift và cảnh báo | 33 biểu thức dashboard được Prometheus chấp nhận. 3 quy tắc drift chuyển từ pending sang firing khi dữ liệu bị ép lệch. | [Drift](kiem-thu/08-drift-forced.png) · [Cảnh báo](kiem-thu/09-alerts.png) | PredictionDriftHigh có hai chuỗi. Lúc chụp, chuỗi PSI đã firing và chuỗi tỉ lệ còn pending. Không có bước tự train do cảnh báo. |
+| Drift và cảnh báo | 33 biểu thức dashboard được Prometheus chấp nhận. 3 quy tắc drift chuyển từ pending sang firing khi dữ liệu bị ép lệch. | [Drift](kiem-thu/08-drift-forced.png) · [Cảnh báo](kiem-thu/09-alerts.png) | Trong ảnh ngày 21/12, cả hai chỉ số của PredictionDriftHigh (PSI và tỉ lệ dự đoán rời bỏ) đều ở trạng thái firing. Cảnh báo không tự kích hoạt huấn luyện. |
 | Dừng dịch vụ | Tắt riêng API và Monitor, quan sát ApiDown và MonitorDown, khởi động lại rồi kiểm tra cả 2 endpoint health và chạy smoke. | [Ảnh Prometheus](kiem-thu/10-alerts-down.png) · [Kết quả sau khôi phục](kiem-thu/kiem-tra.txt) | Chưa mô phỏng hỏng toàn bộ máy chủ. |
 | Kiểm thử tự động | 174/174 ca đạt trên v2 và v4. Sau khi bổ sung kiểm thử mất registry, **176/176** ca đạt trên v4. Smoke **9/9** trước và sau sự cố. | [Kết quả kiểm thử](kiem-thu/kiem-tra.txt) | Lần đầu phát hiện trùng tên chỉ số khi import API và Monitor trong cùng tiến trình. Đã đổi tên và chạy lại. Thử nghiệm không thay thế kiểm thử dài hạn. |
 | Scheduler | Khi dừng scheduler đang rảnh, `docker-init` là tiến trình cha, Python nhận tín hiệu dừng, container thoát 143 và Docker không báo lỗi. | [Trạng thái tiến trình](kiem-thu/kiem-tra.txt) | Chưa thử cưỡng bức dừng giữa khi đang ghi mô hình, chưa thể khẳng định mọi tình huống zombie đã được loại bỏ. |
