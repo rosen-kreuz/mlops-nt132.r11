@@ -1,0 +1,214 @@
+dataset.log
+train: 440832 rows, removed 0 empty, 0 out of range, 0 duplicated
+valid: 64374 rows, removed 0 empty, 0 out of range, 0 duplicated
+9 fields, common 0
+10 fields, common 0
+Raw rows 440832 64374 clean 440832 64374
+Churn ratios 0.37169034915795585 0.47368502811694163
+No modification to source train, validation
+
+pre.log
+/predict 503 {"detail":"Model is not loaded"}
+/admin/rollback_and_load 409 {"detail":"No archived version to roll back to"}
+/feedback 404 {"detail":"No production logs."}
+
+startup.log
+/nt17-api 2026-12-20T11:31:24.968918966Z <nil>
+/nt17-monitor 2026-12-20T11:31:25.265553092Z <nil>
+/nt17-mlflow 2026-12-20T11:31:24.411060157Z <nil>
+/nt17-scheduler 2026-12-20T11:31:25.610331508Z true
+2026-12-20T11:31:28.112577702Z INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-12-20T11:31:28.994833221Z INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+
+commit-runs.log
+tags.mlflow.source.git.commit             status
+ba38fa5e96a700f1e214a935617fd81e17e25c61  FINISHED    12
+e6257f07cb7cb8e310b2558e320e6353ee436866  FINISHED    16
+
+train-v4.log
+2026-12-20 11:31:31,398 - INFO - Retraining every 43200 minutes
+2026-12-20 11:31:31,402 - INFO - Retraining started
+2026-12-20 11:33:18,074 - INFO - Retraining completed
+Training set: 352665
+Testing set : 88167
+Logistic Regression    0.8203     0.7719  0.7331    0.7520   0.8923
+Random Forest          0.9253     0.8738  0.9341    0.9029   0.9874
+Gradient Boosting      0.9215     0.8694  0.9282    0.8978   0.9859
+XGBoost                0.9256     0.8723  0.9369    0.9035   0.9873
+Best F1    : 0.9035
+Version 4 is waiting for approval.
+Reason: F1 improved by 0.0504
+
+pytest-v2.log
+============================= 174 passed in 6.23s ==============================
+
+pytest-before-monitor-fix.log
+============================= 174 passed in 8.44s ==============================
+
+pytest.log
+platform linux -- Python 3.14.11, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+collecting ... collected 176 items
+============================= 176 passed in 6.52s ==============================
+
+smoke.log
+[PASS] MLflow
+[PASS] Prometheus
+[PASS] Grafana
+[PASS] Production model loaded
+[PASS] POST /predict
+[PASS] POST /feedback
+[PASS] Monitor
+[PASS] Drift metrics
+[PASS] Prometheus targets up
+
+9/9 checks passed
+
+smoke-recovered.log
+[PASS] MLflow
+[PASS] Prometheus
+[PASS] Grafana
+[PASS] Production model loaded
+[PASS] POST /predict
+[PASS] POST /feedback
+[PASS] Monitor
+[PASS] Drift metrics
+[PASS] Prometheus targets up
+
+9/9 checks passed
+
+promtool.log
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/alert_rules.yml
+  SUCCESS: 5 rules found
+
+decisions.log
+docker exec nt17-scheduler python -m churn.registry.approve --version 4 1 Cannot load artifacts for version 4: [Errno 2] No such file or directory: '/app/artifacts/versions/v4/scaler.pkl'. No changes made.
+docker exec nt17-scheduler python -m churn.registry.approve --version 5 --reject 0 Version 5 rejected, production model unchanged.
+docker exec nt17-scheduler python -m churn.registry.approve --version 4 0 Version 4 is now in production.
+api reloaded: version 4
+monitor reloaded: version 4
+docker exec nt17-scheduler python -m churn.registry.approve --version 6 1 Version 6 is not waiting for approval (waiting: none). No changes made.
+PASS choose
+
+rollback.log
+rollback-v2 {'status': 'healthy', 'version': '2'} {'status': 'healthy', 'version': '2'} [{'alias': 'archived', 'version': '4'}, {'alias': 'production', 'version': '2'}]
+rollback-v4 {'status': 'healthy', 'version': '4'} {'status': 'healthy', 'version': '4'} [{'alias': 'archived', 'version': '2'}, {'alias': 'production', 'version': '4'}]
+double-rollback-v2 {'status': 'healthy', 'version': '2'} {'status': 'healthy', 'version': '2'} [{'alias': 'archived', 'version': '4'}, {'alias': 'production', 'version': '2'}]
+docker exec nt17-scheduler python -m churn.registry.approve --version 7 1 Version 7 is not waiting for approval (waiting: none). No changes made.
+restore-v4 {'status': 'healthy', 'version': '4'} {'status': 'healthy', 'version': '4'} [{'alias': 'archived', 'version': '2'}, {'alias': 'production', 'version': '4'}]
+PASS back
+
+invalid.log
+PASS 21 invalid predict, 2 invalid feedback, no extra rows; 6 unauthorized admin requests blocked
+
+all-ids.log
+3 files: 1565 1565 1565 IDs unique 1565 1565
+versions: {4: 1501, 2: 64}
+PASS
+
+lock.log
+409 {"detail":"Training or another decision is in progress"}
+
+files.log
+missing 1 {'status': 'failed', 'updated_at': 1797766613.616367, 'reason': "FileNotFoundError: [Errno 2] No such file or directory: '/app/data/train_data_new.csv'"}
+bad-column 1 {'status': 'failed', 'updated_at': 1797766616.642307, 'reason': "DataValidationError: train_data: missing columns ['Age']"}
+
+resample.log
+400 windows of 500 rows without replacement within each sample; seed=0..399
+risk histogram {0: 384, 1: 16} high []
+Age 65 2 ['Age']
+Support Calls 10 2 ['Support Calls']
+Payment Delay 25 2 ['Payment Delay']
+Contract_Length_Num 0 2 ['Contract_Length_Num']
+PASS 4 constructed shifts
+
+synthetic.log
+Hoàn tất sau 34.7s | predict 500/500 | feedback 500/500 | đã lưu artifacts/new_customers.csv
+
+validation.log
+Hoàn tất sau 40.5s | predict 500/500 | feedback 500/500 | đã lưu artifacts/replay.csv
+
+targets-in-incident.log
+drift-monitor down Get "http://monitor:8001/metrics": context deadline exceeded scrape=5.000797566 5s
+fastapi up  scrape=0.001689182 5s
+
+mlflow-outage.log
+nt17-mlflow
+predict 200 0.076
+rollback_and_load 503 7.968
+reload-production 503 3.986
+reload-production 503 4.002
+outage scrape drift-monitor up 4.046754364
+outage scrape fastapi up 0.002056292
+PASS existing model available and review count NaN
+nt17-api
+nt17-monitor
+http://127.0.0.1:28580/metrics up after 4.11
+http://127.0.0.1:28581/metrics up after 4.0
+predict 503 3.99
+nt17-mlflow
+http://127.0.0.1:15550/health up after 5.17
+http://127.0.0.1:28580/health up after 0.62
+http://127.0.0.1:28581/health up after 0.13
+PASS automatically recovered {'archived': '2', 'production': '4'}
+
+down.log
+FIRING [('MonitorDown', 'firing'), ('ApiDown', 'firing')]
+FIRING (2)
+FIRING (1)
+FIRING (1)
+http://127.0.0.1:28580/health up after 2.07
+http://127.0.0.1:28581/health up after 0.04
+PASS service recovery v4
+
+images-before.log
+nt17-api            nt17qa-api          latest              linux/amd64         5be0f4f1459b        580MB               2 minutes ago
+nt17-mlflow         nt17qa-mlflow       latest              linux/amd64         18ca03653e81        615MB               About a minute ago
+nt17-monitor        nt17qa-monitor      latest              linux/amd64         1cf72676a2e9        580MB               2 minutes ago
+nt17-scheduler      nt17qa-scheduler    latest              linux/amd64         9211ada156aa        615MB               About a minute ago
+
+images-after.log
+nt17-api            nt17qa-api          latest              linux/amd64         b706c1dc8fd6        322MB               25 seconds ago
+nt17-mlflow         nt17qa-mlflow       latest              linux/amd64         05d19a903dfc        357MB               25 seconds ago
+nt17-monitor        nt17qa-monitor      latest              linux/amd64         7cb058ec82f9        322MB               25 seconds ago
+nt17-scheduler      nt17qa-scheduler    latest              linux/amd64         9a4bc44118f1        357MB               25 seconds ago
+
+memory.log
+nt17-scheduler 742.2MiB / 11.55GiB 101.84%
+nt17-monitor 303.3MiB / 11.55GiB 0.30%
+nt17-api 257MiB / 11.55GiB 0.48%
+nt17-mlflow 432.5MiB / 11.55GiB 0.16%
+nt17-grafana 405.2MiB / 11.55GiB 2.20%
+nt17-prom 62.4MiB / 11.55GiB 0.48%
+
+scheduler-stop.log
+PID                 PPID                STAT                COMMAND
+5648                5624                Ss                  docker-init
+5674                5648                Sl                  python
+ Container nt17-scheduler Stopping
+ Container nt17-scheduler Stopped
+status=exited exit=143 init=true error=
+
+return-low.log
+Nhãn mô phỏng từ mô hình phụ. Không dùng để kết luận chất lượng thực tế.
+OK: không trùng train/test, nằm trong khoảng đã học.
+  [50/500] predict OK=50 feedback OK=50
+  [100/500] predict OK=100 feedback OK=100
+  [150/500] predict OK=150 feedback OK=150
+  [200/500] predict OK=200 feedback OK=200
+  [250/500] predict OK=250 feedback OK=250
+  [300/500] predict OK=300 feedback OK=300
+  [350/500] predict OK=350 feedback OK=350
+  [400/500] predict OK=400 feedback OK=400
+  [450/500] predict OK=450 feedback OK=450
+  [500/500] predict OK=500 feedback OK=500
+
+Hoàn tất sau 27.9s | predict 500/500 | feedback 500/500 | đã lưu artifacts/restored.csv
+drift_risk_level{drift_type="overall"} 0.0
+drift_risk_level{drift_type="data"} 0.0
+drift_risk_level{drift_type="prediction_psi"} 0.0
+drift_risk_level{drift_type="prediction_shift"} 0.0
+drift_risk_level{drift_type="performance"} 0.0

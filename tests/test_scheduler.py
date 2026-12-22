@@ -1,21 +1,36 @@
+import subprocess
+
 import pytest
 
 from churn.scheduler import main as scheduler
+from churn.training import status
 
 
-@pytest.mark.parametrize("before, after, reloaded", [
-    (None, None, False),
-    (None, "1", True),
-    ("1", "1", False),
-    ("1", "2", True),
-])
-def test_reload_only_after_promote(monkeypatch, before, after, reloaded):
-    versions = iter([before, after])
-    calls = []
-    monkeypatch.setattr(scheduler, "production_version", lambda: next(versions))
-    monkeypatch.setattr(scheduler.subprocess, "run", lambda *a, **k: None)
-    monkeypatch.setattr(scheduler, "reload_services", lambda: calls.append(True))
+@pytest.fixture(autouse=True)
+def status_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(status, "training_status", tmp_path / "training_status.json")
+
+
+def fake_run(returncode, reported):
+    def run(command, **kwargs):
+        status.write_status(reported)
+        return subprocess.CompletedProcess(command, returncode)
+    return run
+
+
+def test_successful_training_keeps_reported_status(monkeypatch):
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run(0, "waiting"))
 
     scheduler.retraining_job()
 
-    assert bool(calls) is reloaded
+    assert status.read_status()["status"] == "waiting"
+
+
+@pytest.mark.parametrize("reported", ["running", "failed"])
+def test_failed_training_is_reported(monkeypatch, reported):
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run(137, reported))
+
+    with pytest.raises(RuntimeError):
+        scheduler.retraining_job()
+
+    assert status.read_status()["status"] == "failed"

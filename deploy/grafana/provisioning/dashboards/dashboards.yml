@@ -4,6 +4,8 @@ providers:
   - name: churn
     folder: Churn MLOps
     type: file
+    # Poll bind mounts even when Docker Desktop does not forward file events.
+    updateIntervalSeconds: 30
     allowUiUpdates: true
     options:
       path: /etc/grafana/dashboards

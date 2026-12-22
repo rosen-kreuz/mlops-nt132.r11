@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "10s",
   "time": {
@@ -16,9 +16,9 @@
   },
   "panels": [
     {
-      "id": 1,
+      "id": 21,
       "type": "row",
-      "title": "Tổng quan",
+      "title": "Huấn luyện và duyệt mô hình",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -29,15 +29,123 @@
       "panels": []
     },
     {
-      "id": 2,
+      "id": 22,
       "type": "stat",
-      "title": "Điểm drift tổng hợp",
+      "title": "Lần huấn luyện gần nhất",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "training_state",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Đang huấn luyện",
+                  "color": "blue",
+                  "index": 0
+                },
+                "1": {
+                  "text": "CHỜ DUYỆT",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Đã duyệt",
+                  "color": "green",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Giữ mô hình cũ",
+                  "color": "text",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Đã từ chối",
+                  "color": "text",
+                  "index": 4
+                },
+                "5": {
+                  "text": "LỖI",
+                  "color": "red",
+                  "index": 5
+                },
+                "6": {
+                  "text": "Hết hạn duyệt",
+                  "color": "text",
+                  "index": 6
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa có",
+                  "color": "text",
+                  "index": 9
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "description": "Đang huấn luyện, chờ duyệt, đã duyệt, giữ mô hình cũ, đã từ chối, lỗi hoặc hết hạn vì một bản khác đã được duyệt."
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Số bản chờ duyệt",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
         "y": 1,
         "w": 4,
         "h": 4
@@ -48,7 +156,476 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_drift_score",
+          "expr": "models_waiting_approval",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "0",
+                  "color": "text",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa có",
+                  "color": "text",
+                  "index": 9
+                }
+              }
+            }
+          ],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "description": "Số phiên bản đã qua kiểm định so với mô hình đang chạy và chưa được duyệt."
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Cập nhật lúc",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 1,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "training_updated_timestamp_seconds * 1000",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa có",
+                  "color": "text",
+                  "index": 9
+                }
+              }
+            }
+          ],
+          "unit": "dateTimeAsLocal"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "description": "Thời điểm có kết quả gần nhất."
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Kết quả kiểm định",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 15,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "training_info{reason!=\"\"}",
+          "legendFormat": "{{algorithm}} {{reason}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa có",
+                  "color": "text",
+                  "index": 9
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "name"
+      },
+      "description": "Thuật toán tốt nhất và lý do đạt hoặc không đạt."
+    },
+    {
+      "id": 26,
+      "type": "bargauge",
+      "title": "F1 mô hình cũ và mới",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 9,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "training_f1",
+          "legendFormat": "{{dataset}} {{model}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "min": 0,
+          "max": 1,
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "valid: tập kiểm định. test: 20% tách từ tập huấn luyện. Lần đầu chưa có mô hình cũ."
+    },
+    {
+      "id": 27,
+      "type": "text",
+      "title": "Cách duyệt",
+      "gridPos": {
+        "x": 15,
+        "y": 6,
+        "w": 9,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Chọn N trong bảng. Duyệt một bản sẽ làm các bản khác hết hạn.\n\n`make approve VERSION=N` hoặc `make reject VERSION=N`\n\n[Xem phiên bản trên MLflow](http://localhost:5000)"
+      }
+    },
+    {
+      "id": 28,
+      "type": "table",
+      "title": "Các bản đang chờ duyệt",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 19,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1{dataset=\"valid\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1_gain)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_f1{dataset=\"test\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (version, algorithm) (waiting_model_created_timestamp_seconds * 1000)",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "D"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "version": 0,
+              "algorithm": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5
+            },
+            "renameByName": {
+              "version": "Phiên bản",
+              "algorithm": "Thuật toán",
+              "Value #A": "F1 valid",
+              "Value #B": "Hơn production",
+              "Value #C": "F1 test",
+              "Value #D": "Đăng ký lúc"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 4,
+          "noValue": "-",
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Đăng ký lúc"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "F1 valid",
+            "desc": true
+          }
+        ]
+      },
+      "description": "F1 valid cao nhất nằm trên cùng. Bản đầu tiên chưa có production nên không có cột Hơn production."
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Phiên bản đang phục vụ",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 19, "y": 10, "w": 5, "h": 6 },
+      "targets": [
+        {
+          "expr": "churn_api_loaded_version{job=\"fastapi\"}",
+          "legendFormat": "API",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "expr": "churn_monitor_loaded_version{job=\"drift-monitor\"}",
+          "legendFormat": "Monitor",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "blue" },
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "Chưa nạp", "color": "text" } } }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "description": "Phiên bản thực sự đã nạp trong bộ nhớ từng dịch vụ. Hai số phải giống nhau sau khi duyệt hoặc rollback."
+    },
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Tổng quan",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Feature bị drift",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "data_drift_features",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -65,12 +642,8 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 0.4
-              },
-              {
                 "color": "red",
-                "value": 0.7
+                "value": 1
               }
             ]
           },
@@ -87,8 +660,7 @@
               }
             }
           ],
-          "min": 0,
-          "max": 1
+          "decimals": 0
         },
         "overrides": []
       },
@@ -104,7 +676,7 @@
         "graphMode": "none",
         "textMode": "value"
       },
-      "description": "Data 0.4, prediction 0.3, performance 0.3. Ngưỡng 0.4 / 0.7."
+      "description": "Số feature vượt mức 3σ của kiểm định Chi-square."
     },
     {
       "id": 3,
@@ -116,7 +688,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 1,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -204,7 +776,8 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
-      }
+      },
+      "description": "Lấy mức cao nhất trong 3 loại drift."
     },
     {
       "id": 4,
@@ -216,7 +789,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 1,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -271,7 +844,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 1,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -334,7 +907,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 1,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -397,7 +970,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 1,
+        "y": 17,
         "w": 4,
         "h": 4
       },
@@ -461,7 +1034,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 21,
         "w": 24,
         "h": 1
       },
@@ -477,7 +1050,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 22,
         "w": 24,
         "h": 6
       },
@@ -566,14 +1139,14 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Điểm drift tổng hợp và data drift",
+      "title": "Độ lệch so với lúc huấn luyện (σ)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -583,8 +1156,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_drift_score",
-          "legendFormat": "Tổng hợp",
+          "expr": "abs(prediction_positive_rate_z)",
+          "legendFormat": "Tỉ lệ đoán rời bỏ",
           "instant": false,
           "range": true,
           "refId": "A"
@@ -594,8 +1167,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "overall_data_drift",
-          "legendFormat": "Data drift (PSI có trọng số)",
+          "expr": "model_error_rate_z",
+          "legendFormat": "Tỉ lệ đoán sai",
           "instant": false,
           "range": true,
           "refId": "B"
@@ -612,15 +1185,14 @@
               },
               {
                 "color": "yellow",
-                "value": 0.4
+                "value": 2
               },
               {
                 "color": "red",
-                "value": 0.7
+                "value": 3
               }
             ]
           },
-          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -644,7 +1216,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Từ 2σ là cảnh báo, từ 3σ là drift."
     },
     {
       "id": 11,
@@ -656,7 +1229,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -738,7 +1311,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -790,7 +1363,8 @@
           "fields": "",
           "values": false
         }
-      }
+      },
+      "description": "Độ lớn của drift: dưới 0.1 thấp, 0.1 đến 0.25 trung bình, từ 0.25 cao."
     },
     {
       "id": 13,
@@ -802,7 +1376,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 36,
         "w": 12,
         "h": 10
       },
@@ -847,7 +1421,104 @@
           "values": false
         }
       },
-      "description": "Độ quan trọng của feature trong mô hình, dùng làm trọng số cho data drift."
+      "description": "Độ quan trọng của feature trong mô hình. Dùng để cân nhắc có cần retrain hay không."
+    },
+    {
+      "id": 20,
+      "type": "state-timeline",
+      "title": "Mức rủi ro từng feature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "{__name__=~\"drift_risk_.+\", __name__!=\"drift_risk_level\"}",
+          "legendFormat": "{{__name__}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Chưa đủ dữ liệu",
+                  "color": "text",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Thấp",
+                  "color": "green",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Trung bình",
+                  "color": "yellow",
+                  "index": 2
+                },
+                "2": {
+                  "text": "Cao",
+                  "color": "red",
+                  "index": 3
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Chưa đủ dữ liệu",
+                  "color": "text",
+                  "index": 4
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "auto",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "description": "Kiểm định Chi-square, ngưỡng chia cho số feature (Bonferroni)."
     },
     {
       "id": 14,
@@ -856,7 +1527,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 56,
         "w": 24,
         "h": 1
       },
@@ -872,7 +1543,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -930,14 +1601,14 @@
     {
       "id": 16,
       "type": "timeseries",
-      "title": "F1 giảm so với lúc huấn luyện",
+      "title": "Tỉ lệ đoán sai",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 57,
         "w": 12,
         "h": 8
       },
@@ -947,11 +1618,22 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "model_f1_drop",
-          "legendFormat": "F1 drop",
+          "expr": "model_error_rate",
+          "legendFormat": "Hiện tại",
           "instant": false,
           "range": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "model_error_rate_baseline",
+          "legendFormat": "Lúc huấn luyện",
+          "instant": false,
+          "range": true,
+          "refId": "B"
         }
       ],
       "fieldConfig": {
@@ -962,14 +1644,6 @@
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 0.03
-              },
-              {
-                "color": "red",
-                "value": 0.05
               }
             ]
           },
@@ -979,10 +1653,7 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "showPoints": "never",
-            "spanNulls": false,
-            "thresholdsStyle": {
-              "mode": "line"
-            }
+            "spanNulls": false
           }
         },
         "overrides": []
@@ -1006,7 +1677,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 65,
         "w": 24,
         "h": 1
       },
@@ -1022,7 +1693,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 66,
         "w": 12,
         "h": 8
       },
@@ -1109,7 +1780,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 66,
         "w": 12,
         "h": 8
       },

@@ -38,15 +38,20 @@ class Registered:
 
 
 class FakeRegistry:
-    def __init__(self, aliases, fail_on=None, fail_delete=None):
+    def __init__(self, aliases, fail_on=None):
         self.aliases = dict(aliases)
         self.fail_on = fail_on
-        self.fail_delete = fail_delete
 
     def client(self):
         registry = self
 
         class FakeClient:
+            def search_model_versions(self, query):
+                return []
+
+            def delete_registered_model_alias(self, name, alias):
+                del registry.aliases[alias]
+
             def get_registered_model(self, name):
                 return Registered(dict(registry.aliases))
 
@@ -55,15 +60,11 @@ class FakeRegistry:
                     raise MlflowException("API request to http://mlflow:5000 failed with exception ConnectionError")
                 registry.aliases[alias] = str(version)
 
-            def delete_registered_model_alias(self, name, alias):
-                if alias == registry.fail_delete:
-                    raise MlflowException("API request to http://mlflow:5000 failed with exception ConnectionError")
-                registry.aliases.pop(alias, None)
-
         return FakeClient
 
 
 def use_registry(monkeypatch, registry):
+    monkeypatch.setattr(production, "load_version", lambda version: {"version": version})
     monkeypatch.setattr(production, "MlflowClient", registry.client())
     monkeypatch.setattr(promote, "MlflowClient", registry.client())
 
@@ -119,7 +120,7 @@ def test_missing_production_alias_is_first_deployment(monkeypatch, inputs):
 
 
 def test_promote_moves_aliases(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"})
+    registry = FakeRegistry({"production": "1"})
     use_registry(monkeypatch, registry)
 
     promote.promote_model("2")
@@ -127,14 +128,15 @@ def test_promote_moves_aliases(monkeypatch):
     assert registry.aliases == {"production": "2", "archived": "1"}
 
 
-def test_promote_failure_keeps_previous_production(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"}, fail_on=("production", "2"))
+@pytest.mark.parametrize("aliases", [{"production": "1"}, {"production": "1", "archived": "6"}])
+def test_promote_failure_keeps_previous_production(monkeypatch, aliases):
+    registry = FakeRegistry(aliases, fail_on=("production", "2"))
     use_registry(monkeypatch, registry)
 
     with pytest.raises(MlflowException):
         promote.promote_model("2")
 
-    assert registry.aliases["production"] == "1"
+    assert registry.aliases == aliases
     assert production.production_version() == "1"
 
 
@@ -146,6 +148,21 @@ def test_rollback_moves_aliases(monkeypatch):
     assert registry.aliases == {"production": "1", "archived": "2"}
 
 
+def test_rollback_preserves_aliases_if_archived_scaler_is_missing(monkeypatch):
+    aliases = {"production": "2", "archived": "1"}
+    registry = FakeRegistry(aliases)
+    use_registry(monkeypatch, registry)
+
+    def missing(version):
+        assert version == "1"
+        raise FileNotFoundError("scaler.pkl")
+
+    monkeypatch.setattr(production, "load_version", missing)
+    with pytest.raises(RuntimeError, match="scaler.pkl"):
+        production.rollback()
+    assert registry.aliases == aliases
+
+
 def test_rollback_failure_keeps_aliases(monkeypatch):
     registry = FakeRegistry({"production": "2", "archived": "1"}, fail_on=("production", "1"))
     use_registry(monkeypatch, registry)
@@ -154,15 +171,6 @@ def test_rollback_failure_keeps_aliases(monkeypatch):
         production.rollback()
 
     assert registry.aliases == {"production": "2", "archived": "1"}
-
-
-def test_promote_candidate_cleanup_failure_keeps_new_production(monkeypatch):
-    registry = FakeRegistry({"production": "1", "candidate": "2"}, fail_delete="candidate")
-    use_registry(monkeypatch, registry)
-
-    promote.promote_model("2")
-
-    assert registry.aliases == {"production": "2", "archived": "1", "candidate": "2"}
 
 
 def test_rollback_archived_failure_still_rolls_back(monkeypatch):
@@ -180,14 +188,17 @@ def test_rollback_archived_failure_still_rolls_back(monkeypatch):
     assert registry.aliases == {"production": "1", "archived": "1"}
 
 
-def test_rollback_api_reports_warning_then_conflict(monkeypatch):
+def test_rollback_api_reports_warning_then_conflict(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
     from churn.api import main
+    from churn import admin
+    monkeypatch.setattr(admin, "artifact_dir", tmp_path)
+    monkeypatch.setattr("churn.training.status.training_status", tmp_path / "status.json")
 
     registry = FakeRegistry({"production": "2", "archived": "1"}, fail_on=("archived", "2"))
     use_registry(monkeypatch, registry)
     monkeypatch.setattr(main, "reload_production_artifacts", lambda: True)
-    client = TestClient(main.app)
+    client = TestClient(main.app, headers=admin.admin_headers())
 
     first = client.post("/admin/rollback_and_load")
     assert first.status_code == 200

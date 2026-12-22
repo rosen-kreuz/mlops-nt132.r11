@@ -1,0 +1,1070 @@
+{
+  "first": {
+    "api": {
+      "detail": "Model is not loaded"
+    },
+    "monitor": {
+      "detail": "Model is not loaded"
+    },
+    "aliases": [],
+    "versions": [
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "waiting"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 1.0"
+    ]
+  },
+  "rejected3": {
+    "api": {
+      "detail": "Model is not loaded"
+    },
+    "monitor": {
+      "detail": "Model is not loaded"
+    },
+    "aliases": [],
+    "versions": [
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "waiting"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "waiting"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 2.0"
+    ]
+  },
+  "approved2": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "compare": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 3.0"
+    ]
+  },
+  "preflight": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 3.0"
+    ]
+  },
+  "rejected-v5": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 2.0"
+    ]
+  },
+  "approved-v4": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "versions": [
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "rollback-v2": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "4"
+      },
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "pre-rollback-v7": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "4"
+      },
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "7",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "waiting"
+      },
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 1.0"
+    ]
+  },
+  "rollback-v4": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "versions": [
+      {
+        "version": "7",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "double-rollback-v2": {
+    "api": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "2"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "4"
+      },
+      {
+        "alias": "production",
+        "version": "2"
+      }
+    ],
+    "versions": [
+      {
+        "version": "7",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "restore-v4": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "versions": [
+      {
+        "version": "7",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "6",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9146292180238432",
+        "test_f1": "0.8894367532713825",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "expired"
+      },
+      {
+        "version": "5",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "rejected"
+      },
+      {
+        "version": "4",
+        "algorithm": "XGBoost",
+        "compared_with": "2",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "production_valid_f1": "0.8789392172899229",
+        "approval": "approved"
+      },
+      {
+        "version": "3",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9019251538580221",
+        "test_f1": "0.8916967509025271",
+        "approval": "rejected"
+      },
+      {
+        "version": "2",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.8789392172899229",
+        "test_f1": "0.8505747126436781",
+        "approval": "approved"
+      },
+      {
+        "version": "1",
+        "algorithm": "XGBoost",
+        "compared_with": "none",
+        "valid_f1": "0.9293409638751783",
+        "test_f1": "0.9034706998778855",
+        "approval": "expired"
+      }
+    ],
+    "waiting": [
+      "models_waiting_approval 0.0"
+    ]
+  },
+  "synthetic": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "metrics": [
+      "data_drift_features 0.0",
+      "prediction_drift_psi 0.020001242166344146",
+      "prediction_positive_rate 0.388",
+      "prediction_positive_rate_shift -0.011219662685585274",
+      "prediction_positive_rate_z -0.512272432745945",
+      "model_performance{metric=\"accuracy\"} 0.916",
+      "model_performance{metric=\"precision\"} 0.8454",
+      "model_performance{metric=\"recall\"} 0.9318",
+      "model_performance{metric=\"f1_score\"} 0.8865",
+      "model_performance{metric=\"roc_auc\"} 0.9802",
+      "model_error_rate 0.084",
+      "model_error_rate_baseline 0.07440000000000002",
+      "model_error_rate_z 0.8180090235754751",
+      "model_labeled_samples 500.0",
+      "drift_risk_level{drift_type=\"overall\"} 0.0",
+      "drift_risk_level{drift_type=\"data\"} 0.0",
+      "drift_risk_level{drift_type=\"prediction_psi\"} 0.0",
+      "drift_risk_level{drift_type=\"prediction_shift\"} 0.0",
+      "drift_risk_level{drift_type=\"performance\"} 0.0",
+      "models_waiting_approval 0.0"
+    ],
+    "alerts": []
+  },
+  "validation": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "metrics": [
+      "data_drift_features 0.0",
+      "prediction_drift_psi 0.055888870105005345",
+      "prediction_positive_rate 0.468",
+      "prediction_positive_rate_shift 0.06878033731441474",
+      "prediction_positive_rate_z 3.140403745507429",
+      "model_performance{metric=\"accuracy\"} 0.942",
+      "model_performance{metric=\"precision\"} 0.9359",
+      "model_performance{metric=\"recall\"} 0.9399",
+      "model_performance{metric=\"f1_score\"} 0.9379",
+      "model_performance{metric=\"roc_auc\"} 0.9924",
+      "model_error_rate 0.058",
+      "model_error_rate_baseline 0.07440000000000002",
+      "model_error_rate_z -1.3974320819414408",
+      "model_labeled_samples 500.0",
+      "drift_risk_level{drift_type=\"overall\"} 2.0",
+      "drift_risk_level{drift_type=\"data\"} 0.0",
+      "drift_risk_level{drift_type=\"prediction_psi\"} 0.0",
+      "drift_risk_level{drift_type=\"prediction_shift\"} 2.0",
+      "drift_risk_level{drift_type=\"performance\"} 0.0",
+      "models_waiting_approval 0.0"
+    ],
+    "alerts": []
+  },
+  "shifted": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "metrics": [
+      "data_drift_features 15.0",
+      "prediction_drift_psi 8.28095928105468",
+      "prediction_positive_rate 0.0",
+      "prediction_positive_rate_shift -0.3992196626855853",
+      "prediction_positive_rate_z -18.227751897274807",
+      "model_performance{metric=\"accuracy\"} 0.0",
+      "model_performance{metric=\"precision\"} 0.0",
+      "model_performance{metric=\"recall\"} 0.0",
+      "model_performance{metric=\"f1_score\"} 0.0",
+      "model_performance{metric=\"roc_auc\"} NaN",
+      "model_error_rate 1.0",
+      "model_error_rate_baseline 0.07440000000000002",
+      "model_error_rate_z 78.8697033564022",
+      "model_labeled_samples 500.0",
+      "drift_risk_level{drift_type=\"overall\"} 2.0",
+      "drift_risk_level{drift_type=\"data\"} 2.0",
+      "drift_risk_level{drift_type=\"prediction_psi\"} 2.0",
+      "drift_risk_level{drift_type=\"prediction_shift\"} 2.0",
+      "drift_risk_level{drift_type=\"performance\"} 2.0",
+      "models_waiting_approval 0.0"
+    ],
+    "alerts": []
+  },
+  "firing": {
+    "api": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "monitor": {
+      "status": "healthy",
+      "version": "4"
+    },
+    "aliases": [
+      {
+        "alias": "archived",
+        "version": "2"
+      },
+      {
+        "alias": "production",
+        "version": "4"
+      }
+    ],
+    "metrics": [
+      "data_drift_features 15.0",
+      "prediction_drift_psi 8.28095928105468",
+      "prediction_positive_rate 0.0",
+      "prediction_positive_rate_shift -0.3992196626855853",
+      "prediction_positive_rate_z -18.227751897274807",
+      "model_performance{metric=\"accuracy\"} 0.0",
+      "model_performance{metric=\"precision\"} 0.0",
+      "model_performance{metric=\"recall\"} 0.0",
+      "model_performance{metric=\"f1_score\"} 0.0",
+      "model_performance{metric=\"roc_auc\"} NaN",
+      "model_error_rate 1.0",
+      "model_error_rate_baseline 0.07440000000000002",
+      "model_error_rate_z 78.8697033564022",
+      "model_labeled_samples 500.0",
+      "drift_risk_level{drift_type=\"overall\"} 2.0",
+      "drift_risk_level{drift_type=\"data\"} 2.0",
+      "drift_risk_level{drift_type=\"prediction_psi\"} 2.0",
+      "drift_risk_level{drift_type=\"prediction_shift\"} 2.0",
+      "drift_risk_level{drift_type=\"performance\"} 2.0",
+      "models_waiting_approval 0.0"
+    ],
+    "alerts": [
+      {
+        "state": "firing",
+        "name": "DataDriftHigh",
+        "drift": "data",
+        "activeAt": "2026-12-20T11:37:22.040847463Z"
+      },
+      {
+        "state": "firing",
+        "name": "PredictionDriftHigh",
+        "drift": "prediction_psi",
+        "activeAt": "2026-12-20T11:37:22.040847463Z"
+      },
+      {
+        "state": "pending",
+        "name": "PredictionDriftHigh",
+        "drift": "prediction_shift",
+        "activeAt": "2026-12-20T11:38:22.040847463Z"
+      },
+      {
+        "state": "firing",
+        "name": "ModelPerformanceDrop",
+        "drift": "performance",
+        "activeAt": "2026-12-20T11:37:22.040847463Z"
+      }
+    ]
+  },
+  "down": [
+    {
+      "state": "firing",
+      "name": "MonitorDown",
+      "activeAt": "2026-12-20T11:44:22.040847463Z"
+    },
+    {
+      "state": "firing",
+      "name": "ApiDown",
+      "activeAt": "2026-12-20T11:44:22.040847463Z"
+    }
+  ],
+  "burst-first": {
+    "workers": 8,
+    "n": 64,
+    "http": {
+      "200/200": 64
+    },
+    "ids": 64,
+    "seconds": 3.51,
+    "production": {
+      "records": 64,
+      "bad": 0
+    },
+    "prediction": {
+      "records": 64,
+      "bad": 0,
+      "matched": 64
+    },
+    "feedback": {
+      "records": 64,
+      "bad": 0,
+      "matched": 64
+    }
+  },
+  "burst-shift": {
+    "workers": 8,
+    "n": 500,
+    "http": {
+      "200/200": 500
+    },
+    "ids": 500,
+    "seconds": 24.74,
+    "production": {
+      "records": 1565,
+      "bad": 0
+    },
+    "prediction": {
+      "records": 1565,
+      "bad": 0,
+      "matched": 500
+    },
+    "feedback": {
+      "records": 1565,
+      "bad": 0,
+      "matched": 500
+    }
+  }
+}
