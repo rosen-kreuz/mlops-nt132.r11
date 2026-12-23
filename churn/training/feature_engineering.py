@@ -2,13 +2,6 @@ import pandas as pd
 
 def feature_engineering(df):
 
-    if "Churn" in df.columns:
-        missing_labels = df["Churn"].isna().sum()
-        if missing_labels:
-            print(f"\nRemoving {missing_labels} rows with missing Churn labels...")
-            df = df.dropna(subset=["Churn"], ignore_index=True)
-
-    # Gender is intentionally not used as a feature
     df = df.drop(columns=["Gender"], errors="ignore")
 
     categorical_cols = ["Subscription Type", "Contract Length"]
